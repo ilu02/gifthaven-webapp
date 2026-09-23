@@ -1,0 +1,9 @@
+import { Link } from 'react-router-dom';
+import { portfolio } from '../../data/site';
+import { PortfolioPhoto } from '../../components/PortfolioPhoto';
+import { ArrowIcon } from '../../components/Icons';
+import CallToAction from '../../components/CallToAction';
+
+export default function About() {
+  return <><div className="wrap"><header className="page-heading"><p className="eyebrow">A little about GiftHeaven</p><h1>For the joy<br />of <em>coming together.</em></h1></header><section className="about-intro"><div className="about-art"><PortfolioPhoto item={portfolio[4]} /><PortfolioPhoto item={portfolio[5]} /></div><div className="about-copy"><p className="eyebrow">Events · Décor · Gifting</p><h2>Beautiful moments,<br />with a <em>personal touch.</em></h2><p>GiftHeaven brings event setups, décor and gifting together for celebrations in Lusaka. From birthday lunches and dinner tables to picnics, baby showers and thoughtful surprises, we help set the scene for your special moment.</p><p>We believe a celebration should feel like the people at its heart. Your colours, your ideas and the little details you love are where it all begins.</p><Link className="text-link" to="/services">Find your kind of celebration <ArrowIcon /></Link></div></section></div><section className="values"><div className="wrap values-grid"><article><span>01</span><h3>Thoughtful by nature</h3><p>Considered details that come together beautifully, from a place setting to a carefully wrapped gift.</p></article><article><span>02</span><h3>Personal to you</h3><p>A little inspiration and a conversation help shape a celebration that feels like your own.</p></article><article><span>03</span><h3>Made for connection</h3><p>Lovely spaces to gather, share a meal and celebrate the people who matter to you.</p></article></div></section><CallToAction /></>;
+}
