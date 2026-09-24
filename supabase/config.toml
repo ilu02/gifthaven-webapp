@@ -1,0 +1,3 @@
+# Local CLI project identity. This is not a remote project reference or secret.
+# Keep the private schema out of exposed API schemas when configuring Supabase.
+project_id = "gifthaven-webapp"
