@@ -1,8 +1,8 @@
 # GiftHeaven web app
 
-Phase 1 of an event styling, décor and gifting portfolio for GiftHeaven.zm in Lusaka. The stack is React, Vite, TypeScript, React Router and the Supabase JavaScript SDK.
+An event styling, décor and gifting portfolio with a quotation enquiry flow for GiftHeaven.zm in Lusaka. The stack is React, Vite, TypeScript, React Router and the Supabase JavaScript SDK.
 
-This workspace is the project root. The application lives in `frontend/`, and future Supabase work is reserved under `supabase/`.
+This workspace is the project root. The application lives in `frontend/`, and versioned database setup lives under `supabase/`.
 
 ## Run
 
@@ -50,9 +50,40 @@ VITE_WHATSAPP_NUMBER=
 
 Only use the project URL and a browser-safe anon/publishable key. Never put a service-role or secret key in frontend variables. Restart Vite after changing `.env`.
 
-`src/lib/supabase.ts` defines a lazy singleton client and an `isSupabaseConfigured` flag. Missing credentials do not prevent the public interface from rendering. No components call Supabase in Phase 1. No database, storage buckets, policies, authentication, or admin access have been created.
+`src/lib/supabase.ts` defines a lazy singleton client and an `isSupabaseConfigured` flag. Missing credentials do not prevent the public interface from rendering. The event form can be explored without them, but it clearly disables submission until a Supabase project is connected.
 
-Future database operations belong in `src/services/`, with Row Level Security configured in an explicitly approved later phase. Supabase setup follows its [JavaScript initialization documentation](https://supabase.com/docs/reference/javascript/initializing).
+All database and storage calls for enquiries live in `src/services/`. Supabase setup follows its [JavaScript initialization documentation](https://supabase.com/docs/reference/javascript/initializing).
+
+### Phase 2 Supabase setup
+
+The migration at `supabase/migrations/20260923000000_initial_enquiries.sql` creates the seven requested tables, initial service choices, two storage buckets, RLS policies and narrowly scoped enquiry functions. `supabase/config.toml` provides the CLI's local project identity. It was applied to the free GiftHeaven development project, ref `skcoyeudhwcxjmufheje`, in the London region. The project dashboard is at [Supabase](https://supabase.com/dashboard/project/skcoyeudhwcxjmufheje).
+
+Install the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), then from this repository's root:
+
+```sh
+supabase login
+supabase link --project-ref skcoyeudhwcxjmufheje
+supabase db push --dry-run
+supabase db push
+```
+
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `frontend/.env` using the project's **public** URL and publishable key from the dashboard's Connect panel, then restart Vite. Never put a service-role key in the frontend. The initial migration is already on this development project; future `db push` runs apply only new migrations. Apply schema changes through migrations; do not paste them directly into a remote SQL editor, because that bypasses migration history. See the [Supabase migration workflow](https://supabase.com/docs/guides/deployment/database-migrations).
+
+The `event-inspiration` bucket is private and limits each image to 5 MB of JPG, PNG or WebP. Uploads require a random request ID and private upload token and are accepted for 24 hours after an enquiry is created. The `gallery` bucket is public for portfolio images; only an admin may manage it. The public can read active services, approved reviews and gallery records, but cannot read enquiries or private inspiration images. The visitor form submits details first, then uploads any selected images. If an image fails, the customer is told that the enquiry details were still received.
+
+There is no admin login or dashboard in Phase 2. Admin roles can later be assigned to known Supabase Auth users by a trusted project administrator. Before accepting public enquiries in production, add an abuse-control measure such as CAPTCHA or rate limiting and test the policies against a real project. Do not add the `private` schema to Supabase's exposed API schemas; the public RPC wrappers call its limited internal functions.
+
+The SQL migration installs the 12 starting services, and `supabase/seed.sql` repeats those rows idempotently for local resets. It contains no customer data. A local `supabase db reset` reapplies the migration and then the seed; never run `db reset --linked` against a project containing real enquiries.
+
+### Test an enquiry after connecting Supabase
+
+1. Link the development project, confirm the initial migration is present, and set the public URL and publishable key in `frontend/.env`.
+2. Start the frontend and confirm active services load on Home, Services and Step 3 of Plan Your Event.
+3. Submit a test event with at least one service and one small JPG, PNG or WebP image. The confirmation should show a six-character request reference.
+4. In Supabase Studio, verify one row in `enquiries`, corresponding rows in `enquiry_services` and `inspiration_images`, and a private object in the `event-inspiration` bucket.
+5. Using the public anon key, verify active services and approved reviews are readable, while a direct `SELECT` on `enquiries` and `inspiration_images` is denied. Verify a sixth inspiration image and an upload without the returned token are rejected.
+
+The customer never sees raw Supabase errors. The request row and service links are inserted together by a database function. Images upload after that transaction, so a failed image does not erase the enquiry; the confirmation explicitly says how many images failed. On the development project, a disposable request with two services and one PNG was stored and verified, then removed. A separate browser submission reached the confirmation screen and its disposable request was also removed. Anonymous reads of enquiry and inspiration metadata returned HTTP 401; all seven tables were verified to have RLS enabled.
 
 ## Main folders
 
@@ -62,31 +93,32 @@ Future database operations belong in `src/services/`, with Row Level Security co
 | `frontend/src/assets/` | Reserved for imported images and icons. |
 | `frontend/src/components/` | Shared visual elements such as navigation, footer and cards. |
 | `frontend/src/pages/` | Route-level screens. `Admin/` is reserved only. |
-| `frontend/src/forms/EventForm/` | Reserved for the later multi-step quotation form. |
+| `frontend/src/forms/EventForm/` | Multi-step quotation form, validation and review. |
+| `frontend/src/config/` | Event, style and temporary budget choices. |
 | `frontend/src/lib/` | Central Supabase client configuration. |
-| `frontend/src/services/` | Reserved for later API/database access. |
-| `frontend/src/context/`, `hooks/`, `types/` | Shared application state, hooks and TypeScript types as needed. |
+| `frontend/src/services/` | Supabase queries and inspiration uploads, kept out of UI components. |
+| `frontend/src/context/`, `hooks/`, `types/` | Shared application state, service loading hook and TypeScript models. |
 | `frontend/src/styles/` | Global responsive theme. |
-| `supabase/migrations/` | Reserved for later approved schema and RLS migrations. |
+| `supabase/migrations/` | Versioned schema, storage and RLS migration. |
 | `supabase/functions/` | Reserved for any later Edge Functions. |
-| `supabase/seed.sql` | Comment-only placeholder. It creates no data. |
+| `supabase/seed.sql` | Idempotent public service reference data. |
+| `supabase/config.toml` | Local Supabase CLI identity, without credentials. |
 
 Empty reserved folders contain `.gitkeep` files. They do not contain stub authentication or pretend backend operations.
 
-## Phase 1 scope
+## Current scope
 
-The Home page establishes the visual direction and includes services, portfolio previews, process, a reviews placeholder, Instagram, and calls to action. Services and Gallery are intentionally preliminary. Plan Your Event is a page shell outlining the forthcoming enquiry journey; it does not collect or submit customer information.
+The Home page establishes the visual direction and includes services, portfolio previews, process, a reviews placeholder, Instagram, and calls to action. Home and Services read active services from Supabase when configured; otherwise they show clearly labelled Phase 1 previews. Gallery management remains later work. Plan Your Event contains an eight-step quotation enquiry form that submits to Supabase when the project is configured.
 
-The goal is a quotation enquiry experience, not instant booking or automatic pricing. Authentication, admin management, database tables, RLS policies, enquiry submissions and image uploads require approval for a later phase.
+The goal is a quotation enquiry experience, not instant booking or automatic pricing. Phase 2 adds the local schema, policies and form implementation. Authentication and admin management remain for a later phase.
 
 ## Real content still needed
 
-- Original high-resolution portfolio photos and confirmed category/caption information. Current previews use visual crops of the supplied Instagram screenshot.
+- Owner-approved category names and captions for the seven supplied portfolio photos now shown across the site.
 - Verified customer testimonials and permission to publish them. No reviews have been invented.
-- Actual business WhatsApp number and enquiry email. No placeholder phone number is used.
+- Verified business WhatsApp number and enquiry email. The WhatsApp environment variable remains empty, so the success screen links to Instagram for now.
 - Owner-approved service descriptions, event budget ranges and About copy.
 - Final logo/brand assets if available.
-- Supabase project URL and public anon key when integration is approved.
 
 ## Team Development
 
@@ -128,9 +160,9 @@ VITE_SUPABASE_ANON_KEY=
 VITE_WHATSAPP_NUMBER=
 ```
 
-The Supabase URL and anon/publishable key are for the approved development project. `VITE_WHATSAPP_NUMBER` is reserved for the verified business number; the current Phase 1 UI still uses its static contact configuration, so this variable is not wired into the UI yet. Never insert service-role credentials or private keys. All `VITE_` variables are browser-visible when used by the application.
+The Supabase URL and anon/publishable key are for the approved development project. `VITE_WHATSAPP_NUMBER` enables the public WhatsApp links when the verified business number is added. Never insert service-role credentials or private keys. All `VITE_` variables are browser-visible when used by the application.
 
-`.env` is ignored by Git; `.env.example` is committed with empty values. Share sensitive credentials through an approved private channel, never commits, issues or pull requests. The Phase 1 preview runs without Supabase credentials.
+`.env` is ignored by Git; `.env.example` is committed with empty values. Share sensitive credentials through an approved private channel, never commits, issues or pull requests. The portfolio preview runs without Supabase credentials; form submission does not.
 
 ### Start frontend
 
@@ -145,7 +177,7 @@ npm run typecheck
 npm run build
 ```
 
-No Supabase CLI workflow has been initialized or used yet. There are no project-specific `supabase start`, `db push`, or migration commands to run at this stage. Agree on a development Supabase project and migration workflow in the approved integration phase before making database changes.
+The initial migration was pushed to the linked development project with the Supabase CLI. Team members should run `supabase link --project-ref skcoyeudhwcxjmufheje` locally and coordinate so only one person pushes new migrations at a time.
 
 ### Branching strategy
 
@@ -219,7 +251,7 @@ These are optional examples, not fixed assignments or permission rules:
 - Developer 4: admin dashboard (`feature/admin-dashboard`).
 - Developer 5: gallery, services and responsive testing (`feature/gallery`, `feature/responsive-design`).
 
-Use `feature/authentication` for the agreed Supabase Auth work. Coordinate shared files before starting overlapping features. Application phases beyond Phase 1 still require owner approval.
+Use `feature/authentication` for the agreed Supabase Auth work. Coordinate shared files before starting overlapping features. Phase 2 covers the enquiry form and local Supabase foundation; later admin features still need to be planned with the owner.
 
 ### Supabase team safety
 
