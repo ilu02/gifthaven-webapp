@@ -43,3 +43,33 @@ export interface InspirationImage {
   original_filename: string | null;
   created_at: string;
 }
+
+export interface GalleryImage {
+  id: string;
+  title: string | null;
+  category: string | null;
+  description: string | null;
+  storage_path: string;
+  featured: boolean;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Review {
+  id: string;
+  customer_name: string;
+  review: string;
+  rating: number | null;
+  approved: boolean;
+  created_at: string;
+}
+
+export interface DashboardStats {
+  NEW: number;
+  REVIEWING: number;
+  QUOTED: number;
+  CONFIRMED: number;
+  COMPLETED: number;
+  CANCELLED: number;
+}

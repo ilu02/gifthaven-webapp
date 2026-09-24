@@ -92,7 +92,7 @@ The customer never sees raw Supabase errors. The request row and service links a
 | `frontend/public/` | Static public files, including supplied portfolio imagery. |
 | `frontend/src/assets/` | Reserved for imported images and icons. |
 | `frontend/src/components/` | Shared visual elements such as navigation, footer and cards. |
-| `frontend/src/pages/` | Route-level screens. `Admin/` is reserved only. |
+| `frontend/src/pages/` | Public and protected admin route-level screens. |
 | `frontend/src/forms/EventForm/` | Multi-step quotation form, validation and review. |
 | `frontend/src/config/` | Event, style and temporary budget choices. |
 | `frontend/src/lib/` | Central Supabase client configuration. |
@@ -108,9 +108,9 @@ Empty reserved folders contain `.gitkeep` files. They do not contain stub authen
 
 ## Current scope
 
-The Home page establishes the visual direction and includes services, portfolio previews, process, a reviews placeholder, Instagram, and calls to action. Home and Services read active services from Supabase when configured; otherwise they show clearly labelled Phase 1 previews. Gallery management remains later work. Plan Your Event contains an eight-step quotation enquiry form that submits to Supabase when the project is configured.
+The Home page includes services, portfolio previews, process, approved reviews when available, Instagram, and calls to action. Home and Services read active services from Supabase when configured; otherwise they show clearly labelled previews. The Gallery page shows administrator uploads alongside the supplied photographs. Plan Your Event contains an eight-step quotation enquiry form that submits to Supabase when the project is configured.
 
-The goal is a quotation enquiry experience, not instant booking or automatic pricing. Phase 2 adds the local schema, policies and form implementation. Authentication and admin management remain for a later phase.
+The goal is a quotation enquiry experience, not instant booking or automatic pricing. Phase 2 added the schema and customer form; Phase 3 adds Supabase Auth and the admin workspace.
 
 ## Real content still needed
 
@@ -251,7 +251,7 @@ These are optional examples, not fixed assignments or permission rules:
 - Developer 4: admin dashboard (`feature/admin-dashboard`).
 - Developer 5: gallery, services and responsive testing (`feature/gallery`, `feature/responsive-design`).
 
-Use `feature/authentication` for the agreed Supabase Auth work. Coordinate shared files before starting overlapping features. Phase 2 covers the enquiry form and local Supabase foundation; later admin features still need to be planned with the owner.
+Coordinate shared files before starting overlapping features. Phase 2 covers the enquiry form and Supabase foundation; Phase 3 adds the admin dashboard on `feature/admin-dashboard`.
 
 ### Supabase team safety
 
@@ -287,3 +287,33 @@ git push -u origin develop
 ```
 
 Run repository creation only once, after checking `git remote -v` and confirming the repository does not already exist. For future clones, use the actual private repository URL and make sure the owner has invited each teammate.
+
+## Admin Dashboard (Phase 3)
+
+The private admin workspace is at `/admin/login`. Supabase Auth manages sessions. A signed-in account is authorized only if its matching `public.profiles` row has `role = 'admin'`. Frontend route guards improve navigation, while existing database RLS and Storage policies enforce access to customer data. No service-role key belongs in the browser or in `frontend/.env`.
+
+To create the first admin, use the **Supabase Auth dashboard** to create a user and set their password there. Copy that user's UUID. Then, in the project's SQL editor using a trusted administrator connection, replace the placeholders in this example:
+
+```sql
+insert into public.profiles (id, full_name, role)
+values ('<AUTH_USER_UUID>', 'GiftHeaven Admin', 'admin')
+on conflict (id) do update
+set full_name = excluded.full_name, role = 'admin';
+```
+
+Do not run this SQL for an unverified account. Do not store the password or an admin token in the repository. An authenticated user with no admin profile cannot manage data. Ordinary authenticated users cannot insert or update their own profile role through the Data API. Admin role assignment remains a trusted dashboard/SQL operation.
+
+| Route | Purpose |
+| --- | --- |
+| `/admin` | Live enquiry counts and recent requests. |
+| `/admin/enquiries` | Search, filter and sort requests. |
+| `/admin/enquiries/:id` | Customer/event details, selected services, private inspiration images and status. |
+| `/admin/services` | Create, edit, order, activate and deactivate services. |
+| `/admin/gallery` | Upload portfolio images, edit metadata and delete images. |
+| `/admin/reviews` | Add verified reviews, then approve, hide or delete them. |
+
+The `event-inspiration` bucket remains private. The enquiry detail page creates signed URLs valid for one hour when opened; it does not save signed URLs to the database. The public gallery page displays records from `gallery_images` in addition to the supplied photographs. The public home page requests only approved reviews. The `gallery` bucket remains publicly readable; only administrators may change its objects or metadata.
+
+No Phase 3 schema migration is needed: the Phase 2 migration already includes profile-gated admin RLS, private inspiration access for admins, and admin-only gallery/review/service writes. Keep those policies enabled. If a later schema change is needed, add a new file under `supabase/migrations/` and apply it through the CLI.
+
+For a live admin acceptance test, create a disposable admin user through the Auth dashboard and profile row as above, then sign in at `/admin/login`. Verify the dashboard, enquiry search/detail/status, service activation, gallery upload/delete and review approval. Use a separate Auth user **without** a profiles row to confirm access is denied. Remove test data afterward. The development project may have no admin user yet; do not interpret a successful build as a live authenticated admin test.
