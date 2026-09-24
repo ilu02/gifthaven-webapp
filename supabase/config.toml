@@ -1,3 +1,11 @@
 # Local CLI project identity. This is not a remote project reference or secret.
 # Keep the private schema out of exposed API schemas when configuring Supabase.
 project_id = "gifthaven-webapp"
+
+# Public quotation access is protected by a 256-bit capability token inside
+# each function, not by a Supabase Auth user JWT.
+[functions.get-public-quotation]
+verify_jwt = false
+
+[functions.respond-to-quotation]
+verify_jwt = false

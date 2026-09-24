@@ -3,6 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import { ConfirmDialog, Feedback, ImageModal, StatusBadge, enquiryStatuses, formatDate } from '../../components/admin/AdminUI';
 import { getEnquiryById, updateEnquiryStatus } from '../../services/adminService';
 import { createInspirationSignedUrl } from '../../services/storageService';
+import { createQuotation, getQuotationByEnquiry } from '../../services/quotationService';
+import { createEnquiryNote, deleteEnquiryNote, getEnquiryNotes, updateEnquiryNote } from '../../services/noteService';
+import QuotationStatusBadge from '../../components/admin/QuotationStatusBadge';
+import { formatCurrency, formatEventDate, formatTimestamp } from '../../utils/format';
+import type { EnquiryNote, Quotation } from '../../types/quotation';
+import { useNavigate } from 'react-router-dom';
 import type { Enquiry, EnquiryStatus, InspirationImage, Service } from '../../types/database';
 
 function Detail({ label, value }: { label: string; value: string | number | null | undefined }) {
@@ -16,6 +22,7 @@ function waLink(value: string): string | null {
 }
 export default function EnquiryDetails() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const [enquiry, setEnquiry] = useState<Enquiry | null>(null);
   const [selectedServices, setSelectedServices] = useState<Service[]>([]);
   const [images, setImages] = useState<InspirationImage[]>([]);
@@ -28,6 +35,15 @@ export default function EnquiryDetails() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [quotation, setQuotation] = useState<Quotation | null>(null);
+  const [notes, setNotes] = useState<EnquiryNote[]>([]);
+  const [noteInput, setNoteInput] = useState('');
+  const [editingNote, setEditingNote] = useState<string | null>(null);
+  const [notesBusy, setNotesBusy] = useState(false);
+  const [notesError, setNotesError] = useState('');
+  const [deleteNoteId, setDeleteNoteId] = useState<string | null>(null);
+  const [extrasLoading, setExtrasLoading] = useState(true);
+  const [extrasError, setExtrasError] = useState('');
   useEffect(() => {
     let active = true;
     getEnquiryById(id).then(async data => {
@@ -45,6 +61,31 @@ export default function EnquiryDetails() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [id]);
+  useEffect(() => {
+    let active = true;
+    Promise.all([getQuotationByEnquiry(id), getEnquiryNotes(id)]).then(([quote, loadedNotes]) => { if (active) { setQuotation(quote); setNotes(loadedNotes); } }).catch(() => { if (active) setExtrasError('Quotation or internal notes could not be loaded. Reload to try again.'); }).finally(() => { if (active) setExtrasLoading(false); });
+    return () => { active = false; };
+  }, [id]);
+  async function makeQuotation() {
+    setBusy(true); setError('');
+    try { const quote = await createQuotation(id); navigate(`/admin/quotations/${quote.id}`); }
+    catch { setError('Unable to create quotation. Please try again.'); }
+    finally { setBusy(false); }
+  }
+  async function saveNote() {
+    if (!noteInput.trim()) { setNotesError('Please enter an internal note.'); return; }
+    setNotesBusy(true); setNotesError('');
+    try { const saved = editingNote ? await updateEnquiryNote(editingNote, noteInput) : await createEnquiryNote(id, noteInput); setNotes(current => editingNote ? current.map(note => note.id === saved.id ? saved : note) : [saved, ...current]); setEditingNote(null); setNoteInput(''); }
+    catch { setNotesError('Unable to save internal note.'); }
+    finally { setNotesBusy(false); }
+  }
+  async function removeNote() {
+    if (!deleteNoteId) return;
+    setNotesBusy(true); setNotesError('');
+    try { await deleteEnquiryNote(deleteNoteId); setNotes(current => current.filter(note => note.id !== deleteNoteId)); setDeleteNoteId(null); }
+    catch { setNotesError('Unable to delete internal note.'); }
+    finally { setNotesBusy(false); }
+  }
   async function saveStatus() {
     if (!enquiry) return;
     setBusy(true); setError(''); setMessage('');
@@ -52,18 +93,21 @@ export default function EnquiryDetails() {
     catch { setError('Unable to update status. Please try again.'); }
     finally { setBusy(false); }
   }
-  if (loading) return <div className="admin-state" role="status">Loading enquiry…</div>;
+  if (loading || extrasLoading) return <div className="admin-state" role="status">Loading enquiry, quotation and notes…</div>;
   if (!enquiry) return <><Feedback message={error || 'Enquiry not found.'} error /><Link to="/admin/enquiries">← Back to enquiries</Link></>;
   const whatsapp = enquiry.whatsapp ? waLink(enquiry.whatsapp) : null;
   const phone = waLink(enquiry.phone);
   return <><div className="admin-page-heading"><div><Link className="admin-back-link" to="/admin/enquiries">← All enquiries</Link><p className="admin-kicker">Request #{enquiry.id.slice(0, 6).toUpperCase()}</p><h1>{enquiry.customer_name}</h1><p>{enquiry.custom_event_type || enquiry.event_type} · {formatDate(enquiry.event_date)}</p></div><StatusBadge status={enquiry.status} /></div>
-    <Feedback message={message} /><Feedback message={error} error />
+    <Feedback message={message} /><Feedback message={error} error /><Feedback message={extrasError} error />
     <div className="admin-detail-grid"><div><section className="admin-panel"><h2>Customer details</h2><dl className="admin-definition-grid"><Detail label="Full name" value={enquiry.customer_name} /><Detail label="Phone" value={enquiry.phone} /><Detail label="WhatsApp" value={enquiry.whatsapp} /><Detail label="Email" value={enquiry.email} /></dl><div className="admin-actions">{phone && <a className="admin-button secondary" href={`tel:+${phone.split('/').pop()}`}>Call customer</a>}{whatsapp && <a className="admin-button secondary" href={`${whatsapp}?text=${encodeURIComponent(`Hi ${enquiry.customer_name}, this is GiftHeaven regarding your event enquiry.`)}`} target="_blank" rel="noreferrer">Contact on WhatsApp</a>}{enquiry.email && <a className="admin-button secondary" href={`mailto:${enquiry.email}`}>Email customer</a>}</div></section>
       <section className="admin-panel"><h2>Event details</h2><dl className="admin-definition-grid"><Detail label="Event type" value={enquiry.custom_event_type || enquiry.event_type} /><Detail label="Date" value={formatDate(enquiry.event_date)} /><Detail label="Starting time" value={enquiry.event_time} /><Detail label="Location" value={enquiry.location} /><Detail label="Venue name" value={enquiry.venue_name} /><Detail label="Venue type" value={enquiry.venue_type} /><Detail label="Guests" value={enquiry.guest_count} /></dl></section>
       <section className="admin-panel"><h2>Preferences</h2><dl className="admin-definition-grid"><Detail label="Services" value={selectedServices.map(service => service.name).join(', ') || 'Not provided'} /><Detail label="Style" value={enquiry.custom_style || enquiry.style} /><Detail label="Colours" value={enquiry.colours} /><Detail label="Budget" value={enquiry.budget} /><Detail label="Notes" value={enquiry.notes} /></dl></section>
-      <section className="admin-panel"><h2>Inspiration images</h2>{images.length ? <><Feedback message={imageError} error /><div className="admin-inspiration-grid">{images.map((image, index) => signedUrls[image.id] ? <button type="button" key={image.id} onClick={() => setPreview(signedUrls[image.id])} aria-label={`Open inspiration image ${index + 1}`}><img src={signedUrls[image.id]} alt={`Customer inspiration image ${index + 1}`} /></button> : <div className="admin-image-unavailable" key={image.id}>Image unavailable</div>)}</div></> : <p className="admin-empty">No inspiration images uploaded.</p>}</section></div>
+      <section className="admin-panel"><h2>Inspiration images</h2>{images.length ? <><Feedback message={imageError} error /><div className="admin-inspiration-grid">{images.map((image, index) => signedUrls[image.id] ? <button type="button" key={image.id} onClick={() => setPreview(signedUrls[image.id])} aria-label={`Open inspiration image ${index + 1}`}><img src={signedUrls[image.id]} alt={`Customer inspiration image ${index + 1}`} /></button> : <div className="admin-image-unavailable" key={image.id}>Image unavailable</div>)}</div></> : <p className="admin-empty">No inspiration images uploaded.</p>}</section>
+      <section className="admin-panel"><h2>Quotation</h2>{quotation ? <><div className="admin-quote-summary"><div><strong>{quotation.quote_number}</strong><p>{formatCurrency(quotation.total)} · Created {formatEventDate(quotation.created_at)}</p><p>Valid until {formatEventDate(quotation.valid_until)}</p></div><QuotationStatusBadge status={quotation.status} /></div><Link className="admin-button secondary" to={`/admin/quotations/${quotation.id}`}>{quotation.status === 'DRAFT' ? 'Edit quotation' : 'View quotation'}</Link></> : <><p className="admin-empty">No quotation has been created for this enquiry.</p><button type="button" className="admin-button" disabled={busy} onClick={() => void makeQuotation()}>{busy ? 'Creating…' : 'Create Quotation'}</button></>}</section>
+      <section className="admin-panel"><h2>Internal notes</h2><p className="admin-help">Only GiftHeaven admins can see these notes. They never appear on customer quotations.</p><Feedback message={notesError} error />{notes.length ? <div className="admin-notes">{notes.map(note => <article key={note.id}><p>{note.note}</p><small>{note.author_name || 'GiftHeaven Admin'} · {formatTimestamp(note.created_at)}</small><div className="admin-actions"><button type="button" className="admin-text-button" onClick={() => { setEditingNote(note.id); setNoteInput(note.note); }}>Edit</button><button type="button" className="admin-text-button danger-text" onClick={() => setDeleteNoteId(note.id)}>Delete</button></div></article>)}</div> : <p className="admin-empty">No internal notes yet.</p>}<label className="admin-field">{editingNote ? 'Edit internal note' : 'Add internal note'}<textarea rows={3} value={noteInput} onChange={event => setNoteInput(event.target.value)} /></label><div className="admin-actions"><button type="button" className="admin-button" disabled={notesBusy} onClick={() => void saveNote()}>{notesBusy ? 'Saving…' : editingNote ? 'Save note' : 'Add note'}</button>{editingNote && <button type="button" className="admin-button secondary" onClick={() => { setEditingNote(null); setNoteInput(''); }}>Cancel edit</button>}</div></section></div>
       <aside><section className="admin-panel"><h2>Status</h2><label className="admin-field">Enquiry status<select value={status} onChange={event => setStatus(event.target.value as EnquiryStatus)}>{enquiryStatuses.map(value => <option key={value} value={value}>{value}</option>)}</select></label><button type="button" className="admin-button" disabled={busy || status === enquiry.status} onClick={() => status === 'CANCELLED' ? setConfirmCancel(true) : void saveStatus()}>{busy ? 'Saving…' : 'Save status'}</button></section><section className="admin-panel"><h2>Submission</h2><dl className="admin-definition-grid"><Detail label="Submitted" value={formatDate(enquiry.created_at)} /><Detail label="Reference ID" value={enquiry.id} /></dl></section></aside></div>
     <ConfirmDialog open={confirmCancel} title="Cancel this enquiry?" description="This will mark the request as cancelled. You can change its status again later." confirmLabel="Mark cancelled" busy={busy} onCancel={() => setConfirmCancel(false)} onConfirm={() => void saveStatus()} />
+    <ConfirmDialog open={deleteNoteId !== null} title="Delete this internal note?" description="This cannot be undone." confirmLabel="Delete note" busy={notesBusy} onCancel={() => setDeleteNoteId(null)} onConfirm={() => void removeNote()} />
     <ImageModal url={preview} alt="Customer inspiration image enlarged" onClose={() => setPreview(null)} />
   </>;
 }

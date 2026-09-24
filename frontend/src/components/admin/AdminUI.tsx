@@ -13,12 +13,12 @@ export function StatusBadge({ status }: { status: EnquiryStatus }) {
 export function Feedback({ message, error = false }: { message: string; error?: boolean }) {
   return message ? <p className={`admin-feedback${error ? ' error' : ''}`} role={error ? 'alert' : 'status'}>{message}</p> : null;
 }
-export function ConfirmDialog({ open, title, description, confirmLabel, busy, onCancel, onConfirm }: {
-  open: boolean; title: string; description: string; confirmLabel: string; busy?: boolean; onCancel: () => void; onConfirm: () => void;
+export function ConfirmDialog({ open, title, description, confirmLabel, busy, danger = true, onCancel, onConfirm }: {
+  open: boolean; title: string; description: string; confirmLabel: string; busy?: boolean; danger?: boolean; onCancel: () => void; onConfirm: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const dialog = ref.current; if (!dialog) return; if (open && !dialog.open) dialog.showModal(); else if (!open && dialog.open) dialog.close(); }, [open]);
-  return <dialog ref={ref} className="admin-dialog" onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}><h2>{title}</h2><p>{description}</p><div className="admin-actions"><button type="button" className="admin-button secondary" onClick={onCancel} disabled={busy}>Keep it</button><button type="button" className="admin-button danger" onClick={onConfirm} disabled={busy}>{busy ? 'Working…' : confirmLabel}</button></div></dialog>;
+  return <dialog ref={ref} className="admin-dialog" onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}><h2>{title}</h2><p>{description}</p><div className="admin-actions"><button type="button" className="admin-button secondary" onClick={onCancel} disabled={busy}>Go back</button><button type="button" className={`admin-button${danger ? ' danger' : ''}`} onClick={onConfirm} disabled={busy}>{busy ? 'Working…' : confirmLabel}</button></div></dialog>;
 }
 export function ImageModal({ url, alt, onClose }: { url: string | null; alt: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
