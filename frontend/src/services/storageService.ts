@@ -55,3 +55,11 @@ export async function uploadInspirationImages(files: File[], enquiry: SubmittedE
   }
   return failed;
 }
+
+export async function createInspirationSignedUrl(path: string): Promise<string> {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('Inspiration images are unavailable.');
+  const { data, error } = await supabase.storage.from('event-inspiration').createSignedUrl(path, 60 * 60);
+  if (error || !data) throw new Error('Unable to open an inspiration image.');
+  return data.signedUrl;
+}

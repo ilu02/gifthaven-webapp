@@ -20,3 +20,4 @@ body{font-size:14px}.nav>a{font-size:13px}.nav .button{font-size:12px}.wordmark-
 .service-art span{font:italic 35px var(--serif);letter-spacing:.12em}
 .service-state{padding:25px 0;color:var(--muted);font-size:13px;line-height:1.7}
 .service-state a{text-decoration:underline;text-underline-offset:3px}
+.public-review-list{display:grid;gap:15px;margin:12px 0 20px}.public-review-list blockquote{margin:0;padding:0 0 13px;border-bottom:1px solid var(--line)}.public-review-list blockquote p{font:italic 23px/1.25 var(--serif);color:var(--ink)}.public-review-list footer{font-size:10px;margin-top:8px;color:var(--muted)}.public-review-list footer span{color:#a67a50}
