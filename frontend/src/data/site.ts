@@ -1,5 +1,10 @@
 import { collectionPhotos } from './collections';
 
+function validatedPublicSiteUrl(value: string | undefined): string {
+  if (!value) return '';
+  try { const url = new URL(value); return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) ? url.origin : ''; } catch { return ''; }
+}
+
 export const site = {
   name: 'GiftHeaven',
   location: 'Lusaka, Zambia',
@@ -7,7 +12,9 @@ export const site = {
   instagramHandle: '@giftheaven.zm',
   // Only a verified business number should be put in this public Vite variable.
   whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER?.replace(/\D/g, '') ?? '',
-  email: '',
+  email: import.meta.env.VITE_CONTACT_EMAIL?.trim() ?? '',
+  phone: import.meta.env.VITE_CONTACT_PHONE?.trim().replace(/[^+0-9]/g, '') ?? '',
+  publicSiteUrl: validatedPublicSiteUrl(import.meta.env.VITE_PUBLIC_SITE_URL),
 };
 
 export type PortfolioItem = {
