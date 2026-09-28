@@ -7,7 +7,8 @@ import { useActiveServices } from '../../hooks/useActiveServices';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { createEnquiry, PartialEnquiryError } from '../../services/enquiryService';
 import { emptyEnquiryFormData } from '../../types/enquiry';
-import type { EnquiryFormData } from '../../types/enquiry';
+import type { EnquiryFormData, SubmittedEnquiry } from '../../types/enquiry';
+import { trackingUrl, whatsappUrl } from '../../utils/customerCommunication';
 import StepContent from './StepContent';
 import { validateStep } from './validation';
 
@@ -28,7 +29,8 @@ export default function EventForm() {
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [submitted, setSubmitted] = useState<{ enquiryId: string; failedImages: number } | null>(null);
+  const [submitted, setSubmitted] = useState<{ enquiry: SubmittedEnquiry; failedImages: number } | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState('');
   const submitting = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const { services: liveServices, loading: servicesLoading, error: servicesError } = useActiveServices(isSupabaseConfigured);
@@ -73,10 +75,10 @@ export default function EventForm() {
     setBusy(true);
     setError(null);
     try {
-      const enquiryId = await createEnquiry(form, files);
-      setSubmitted({ enquiryId, failedImages: 0 });
+      const enquiry = await createEnquiry(form, files);
+      setSubmitted({ enquiry, failedImages: 0 });
     } catch (cause) {
-      if (cause instanceof PartialEnquiryError) setSubmitted({ enquiryId: cause.enquiryId, failedImages: cause.failedImages });
+      if (cause instanceof PartialEnquiryError) setSubmitted({ enquiry: cause.enquiry, failedImages: cause.failedImages });
       else setError(cause instanceof Error ? cause.message : 'Your enquiry could not be submitted. Please try again.');
     } finally {
       submitting.current = false;
@@ -85,16 +87,23 @@ export default function EventForm() {
   }
 
   if (submitted) {
-    const number = site.whatsappNumber.replace(/\D/g, '');
-    const reference = submitted.enquiryId.replace(/-/g, '').slice(0, 6).toUpperCase();
+    const { reference, trackingToken } = submitted.enquiry;
+    const link = trackingToken ? trackingUrl(trackingToken) : null;
+    const whatsapp = whatsappUrl(site.whatsappNumber, `Hello GiftHeaven, my event request has been received.${reference ? ` My reference is ${reference}.` : ''}${link ? `\n\n${link}` : ''}`);
+    async function copyTrackingLink() {
+      if (!link) return;
+      try { await navigator.clipboard.writeText(link); setCopyFeedback('Tracking link copied.'); }
+      catch { setCopyFeedback('Unable to copy. Open Track Your Request and save the link from your browser.'); }
+    }
     return <section className="event-success" aria-live="polite">
       <span className="event-success-mark" aria-hidden="true">✓</span>
-      <p className="eyebrow">Request #{reference}</p>
+      <p className="eyebrow">{reference ? `Reference: ${reference}` : 'Request received'}</p>
       <h2>Your event request<br /><em>has been received.</em></h2>
       <p>GiftHeaven will review your details and get back to you with the next steps.</p>
       {submitted.failedImages > 0 && <p className="event-warning">{submitted.failedImages} inspiration {submitted.failedImages === 1 ? 'image could' : 'images could'} not be uploaded or attached. Your event details were received; please send the missing image{submitted.failedImages === 1 ? '' : 's'} when GiftHeaven contacts you.</p>}
-      <div className="button-row">
-        {number ? <a className="button" href={`https://wa.me/${number}?text=${encodeURIComponent(`Hello GiftHeaven, my event request reference is #${reference}.`)}`} target="_blank" rel="noreferrer">Continue on WhatsApp</a> : <a className="button" href={site.instagram} target="_blank" rel="noreferrer">Continue on Instagram</a>}
+      {link ? <><p className="tracking-save">Save Your Tracking Link</p><div className="button-row tracking-save-actions"><Link className="button" to={`/track/${trackingToken}`}>Track Your Request</Link><button className="button outline" type="button" onClick={() => void copyTrackingLink()}>Copy Tracking Link</button></div><p className="copy-feedback" role="status">{copyFeedback}</p><p className="event-privacy">Keep this link safe. Anyone with it can view your request.</p></> : <p className="event-warning">Your request was received. Online tracking is not available for this submission yet. Please contact GiftHeaven for updates; you do not need to submit again.</p>}
+      <div className="button-row tracking-save-actions">
+        {whatsapp ? <a className="text-link" href={whatsapp} target="_blank" rel="noreferrer">Continue on WhatsApp</a> : <a className="text-link" href={site.instagram} target="_blank" rel="noreferrer">Continue on Instagram</a>}
         <Link className="text-link" to="/gallery">Explore our work</Link>
       </div>
     </section>;
