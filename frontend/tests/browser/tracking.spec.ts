@@ -22,7 +22,7 @@ const encoded = Buffer.from(JSON.stringify({ exp: 4102444800, sub: id, aud: 'aut
 const fakeSession = { access_token: `eyJhbGciOiJIUzI1NiJ9.${encoded}.synthetic-signature`, refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_in: 3600, user };
 
 type Update = { id: string; enquiry_id: string; message: string; update_type: string; created_at: string; created_by: string; visible_to_customer: boolean };
-async function mockBackend(page: Page, initialStatus = 'REVIEWING') {
+async function mockBackend(page: Page, initialStatus = 'REVIEWING', profileRole = 'admin') {
   const state = { token, status: initialStatus, updates: [
     { id: '00000000-0000-4000-8000-000000000002', enquiry_id: id, message: 'We are reviewing the venue details. Please let us know if anything changes.', update_type: 'INFORMATION_REQUIRED', created_at: timestamp, created_by: id, visible_to_customer: true },
     { id: '00000000-0000-4000-8000-000000000003', enquiry_id: id, message: 'Thank you for your request. We look forward to helping you celebrate.', update_type: 'GENERAL', created_at: '2099-09-26T09:00:00Z', created_by: id, visible_to_customer: true },
@@ -43,7 +43,7 @@ async function mockBackend(page: Page, initialStatus = 'REVIEWING') {
     if (path.endsWith('/functions/v1/send-customer-update')) { state.emailCalls++; return respond({ status: 'NOT_CONFIGURED', message: 'Email delivery requires configuration.' }, 503); }
     if (path.endsWith('/rpc/regenerate_tracking_token')) { state.token = rotated; return respond({ tracking_token: rotated, tracking_token_created_at: timestamp }); }
     if (path.endsWith('/rpc/submit_enquiry')) { state.submits++; return respond({ enquiry_id: id, upload_token: id, reference: enquiry.reference, tracking_token: state.token }); }
-    if (path.endsWith('/profiles')) return respond({ id, role: 'admin', full_name: 'Test Admin', created_at: timestamp, updated_at: timestamp });
+    if (path.endsWith('/profiles')) return respond({ id, role: profileRole, full_name: 'Test Admin', created_at: timestamp, updated_at: timestamp });
     if (path.endsWith('/enquiries')) {
       if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...headers, 'content-range': '0-0/1' }, body: '' });
       const row = { ...enquiry, tracking_token: state.token };
@@ -82,7 +82,7 @@ for (const width of [360, 390, 768, 1280]) {
     await expect(page.getByRole('heading', { name: 'Update History' })).toBeVisible();
     await expect(page.getByText(enquiry.reference, { exact: true })).toBeVisible();
     await expect(page.getByText('PRIVATE CUSTOMER NOTE')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /Back to Admin/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open account menu' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
@@ -118,12 +118,18 @@ for (const [state, label] of [['CANCELLED', 'Event Cancelled'], ['COMPLETED', 'E
 }
 
 test('admin updates, link rotation, navigation, route regression and logout', async ({ page, context }) => {
+  test.setTimeout(60_000);
   const state = await mockBackend(page); await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await login(page);
-  for (const route of ['/admin', '/admin/enquiries', '/admin/services', '/admin/gallery', '/admin/reviews']) {
+  for (const route of ['/admin', '/admin/account', '/admin/enquiries', '/admin/services', '/admin/gallery', '/admin/reviews']) {
     await page.goto(route); await expect(page.locator('h1')).toBeVisible();
-    await expect(page.getByRole('link', { name: /View Website/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open Website/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open Website/ })).toHaveAttribute('target', '_blank');
   }
+  await page.goto('/admin/account');
+  await expect(page.locator('.admin-account-card dd').nth(0)).toHaveText('Test Admin');
+  await expect(page.locator('.admin-account-card dd').nth(1)).toHaveText('admin@example.test');
+  await expect(page.locator('.admin-account-card dd').nth(2)).toHaveText('Admin');
   await page.goto(`/admin/enquiries/${id}`);
   await expect(page.getByRole('heading', { name: 'Customer Updates' })).toBeVisible();
   await expect(page.getByText('PRIVATE CUSTOMER NOTE')).toBeVisible();
@@ -151,12 +157,58 @@ test('admin updates, link rotation, navigation, route regression and logout', as
   await page.getByRole('button', { name: 'Delete update', exact: true }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete update', exact: true }).click();
   await expect(page.getByText('Please confirm your venue.', { exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: /View Website/ }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:5184/');
-  await expect(page.getByRole('link', { name: 'Back to Admin' })).toBeVisible();
-  await page.getByRole('link', { name: 'Back to Admin' }).click(); await expect(page).toHaveURL(/\/admin$/);
-  await page.getByRole('button', { name: 'Log out' }).click(); await expect(page).toHaveURL(/\/admin\/login$/);
-  await page.goto('/'); await expect(page.getByRole('link', { name: 'Back to Admin' })).toHaveCount(0);
+  const popupPromise = page.waitForEvent('popup');
+  await page.getByRole('link', { name: /Open Website/ }).click();
+  const popup = await popupPromise;
+  await expect(popup).toHaveURL('http://127.0.0.1:5184/');
+  await expect(page).toHaveURL(/\/admin\/enquiries\//);
+  await popup.close();
+  await page.getByRole('button', { name: 'Open account menu' }).click();
+  await expect(page.getByRole('menuitem', { name: /Open Website/ })).toHaveAttribute('target', '_blank');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem', { name: /Open Website/ })).toHaveCount(0);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open account menu' }).click();
+  await expect(page.getByRole('menuitem', { name: /Open Admin Console/ })).toBeVisible();
+  await page.getByRole('menuitem', { name: /Open Admin Console/ }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.getByRole('button', { name: 'Open account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign Out' }).click();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Open account menu' })).toHaveCount(0);
+});
+
+test('admin account menu stays usable on mobile and closes after outside click', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 }); await mockBackend(page); await login(page);
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Open account menu' });
+  await expect(trigger).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
+  await trigger.focus(); await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: /Open Admin Console/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown'); await expect(page.getByRole('menuitem', { name: 'Account' })).toBeFocused();
+  await page.keyboard.press('End'); await expect(page.getByRole('menuitem', { name: 'Sign Out' })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.mouse.click(10, 700);
+  await expect(page.getByRole('menuitem', { name: 'Account' })).toHaveCount(0);
+  await trigger.click(); await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Plan Your Event' })).toBeVisible();
+});
+
+test('non-admin account cannot see switcher or enter admin routes', async ({ page }) => {
+  await mockBackend(page, 'REVIEWING', 'customer');
+  await page.goto('/admin/login');
+  await page.getByLabel('Email').fill('admin@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-test-password');
+  await page.getByRole('button', { name: /sign in/i }).click();
+  await expect(page.getByText('This account does not have administrator access.')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Open account menu' })).toHaveCount(0);
+  await page.goto('/admin/account');
+  await expect(page).toHaveURL(/\/admin\/login$/);
 });
 
 test('public routes and enquiry submission retain working flow with tracking success', async ({ page }) => {
