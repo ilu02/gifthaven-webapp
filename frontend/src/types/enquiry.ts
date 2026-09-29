@@ -38,4 +38,6 @@ export const emptyEnquiryFormData: EnquiryFormData = {
 export interface SubmittedEnquiry {
   enquiryId: string;
   uploadToken: string;
+  reference: string | null;
+  trackingToken: string | null;
 }

@@ -11,6 +11,7 @@ import Gallery from './pages/Gallery';
 import PlanEvent from './pages/PlanEvent';
 import About from './pages/About';
 import Contact from './pages/Contact';
+const Tracking = lazy(() => import('./pages/Tracking'));
 const Login = lazy(() => import('./pages/Admin/Login'));
 const Dashboard = lazy(() => import('./pages/Admin/Dashboard'));
 const Enquiries = lazy(() => import('./pages/Admin/Enquiries'));
@@ -34,11 +35,11 @@ export default function App() {
   const firstRender = useRef(true);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
-    document.title = `${pageTitles[pathname] || (pathname.startsWith('/admin/enquiries/') ? 'Enquiry Details' : pathname.startsWith('/admin/quotations/') ? 'Quotation' : pathname.startsWith('/quote/') ? 'Your Quotation' : 'Page Not Found')} | GiftHeaven`;
+    document.title = `${pageTitles[pathname] || (pathname.startsWith('/track/') ? 'Your Event Request' : pathname.startsWith('/admin/enquiries/') ? 'Enquiry Details' : pathname.startsWith('/admin/quotations/') ? 'Quotation' : pathname.startsWith('/quote/') ? 'Your Quotation' : 'Page Not Found')} | GiftHeaven`;
     window.scrollTo({ top: 0, behavior: 'instant' });
     if (!firstRender.current) main.current?.focus({ preventScroll: true });
     firstRender.current = false;
   }, [pathname]);
   if (pathname.startsWith('/admin')) return <Suspense fallback={<div className="admin-state" role="status">Loading admin page…</div>}><AdminRoutes /></Suspense>;
-  return <><a href="#main" className="skip-link">Skip to content</a><Navbar /><main id="main" ref={main} tabIndex={-1}><Routes><Route path="/" element={<Home />} /><Route path="/services" element={<Services />} /><Route path="/gallery" element={<Gallery />} /><Route path="/plan-your-event" element={<PlanEvent />} /><Route path="/about" element={<About />} /><Route path="/contact" element={<Contact />} /><Route path="/quote/:token" element={<Suspense fallback={<div className="public-quote-state" role="status">Opening quotation…</div>}><PublicQuotation /></Suspense>} /><Route path="*" element={<div className="main-not-found"><p className="eyebrow">A little detour</p><h1>This page is<br /><em>still a daydream.</em></h1><p>Let’s take you back to something beautiful.</p><Link className="button" to="/">Back to Home</Link></div>} /></Routes></main><Footer /><WhatsAppButton /></>;
+  return <><a href="#main" className="skip-link">Skip to content</a><Navbar /><main id="main" ref={main} tabIndex={-1}><Routes><Route path="/" element={<Home />} /><Route path="/services" element={<Services />} /><Route path="/gallery" element={<Gallery />} /><Route path="/plan-your-event" element={<PlanEvent />} /><Route path="/about" element={<About />} /><Route path="/contact" element={<Contact />} /><Route path="/track/:token" element={<Suspense fallback={<div className="wrap section" role="status">Loading your event request…</div>}><Tracking /></Suspense>} /><Route path="/quote/:token" element={<Suspense fallback={<div className="public-quote-state" role="status">Opening quotation…</div>}><PublicQuotation /></Suspense>} /><Route path="*" element={<div className="main-not-found"><p className="eyebrow">A little detour</p><h1>This page<br /><em>is still a daydream.</em></h1><p>Let’s take you back to something beautiful.</p><Link className="button" to="/">Back to Home</Link></div>} /></Routes></main><Footer />{!pathname.startsWith('/track/') && <WhatsAppButton />}</>;
 }

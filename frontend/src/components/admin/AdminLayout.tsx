@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 const links = [
@@ -34,7 +34,7 @@ export default function AdminLayout() {
       <div className="admin-sidebar-foot"><p>{profile?.full_name || 'GiftHeaven Admin'}</p><button type="button" onClick={() => void logout()} disabled={leaving}>{leaving ? 'Signing out…' : 'Log out'}</button>{logoutError && <span role="alert">{logoutError}</span>}</div>
     </aside>
     <div className="admin-main-area">
-      <header className="admin-header"><button type="button" className="admin-menu-toggle" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} onClick={() => setOpen(value => !value)}>☰</button><span>GiftHeaven management</span><a href="/" target="_blank" rel="noreferrer">View website ↗</a></header>
+      <header className="admin-header"><button type="button" className="admin-menu-toggle" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} onClick={() => setOpen(value => !value)}>☰</button><span>GiftHeaven management</span><Link to="/">View Website ↗</Link></header>
       {open && <button className="admin-nav-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} />}
       <main id="admin-content" className="admin-content" tabIndex={-1}><Outlet /></main>
     </div>

@@ -18,7 +18,7 @@ export function ConfirmDialog({ open, title, description, confirmLabel, busy, da
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const dialog = ref.current; if (!dialog) return; if (open && !dialog.open) dialog.showModal(); else if (!open && dialog.open) dialog.close(); }, [open]);
-  return <dialog ref={ref} className="admin-dialog" onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}><h2>{title}</h2><p>{description}</p><div className="admin-actions"><button type="button" className="admin-button secondary" onClick={onCancel} disabled={busy}>Go back</button><button type="button" className={`admin-button${danger ? ' danger' : ''}`} onClick={onConfirm} disabled={busy}>{busy ? 'Working…' : confirmLabel}</button></div></dialog>;
+  return <dialog ref={ref} aria-label={title} className="admin-dialog" onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}><h2>{title}</h2><p>{description}</p><div className="admin-actions"><button type="button" className="admin-button secondary" onClick={onCancel} disabled={busy}>Go back</button><button type="button" className={`admin-button${danger ? ' danger' : ''}`} onClick={onConfirm} disabled={busy}>{busy ? 'Working…' : confirmLabel}</button></div></dialog>;
 }
 export function ImageModal({ url, alt, onClose }: { url: string | null; alt: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);

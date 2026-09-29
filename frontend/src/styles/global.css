@@ -21,3 +21,9 @@ body{font-size:14px}.nav>a{font-size:13px}.nav .button{font-size:12px}.wordmark-
 .service-state{padding:25px 0;color:var(--muted);font-size:13px;line-height:1.7}
 .service-state a{text-decoration:underline;text-underline-offset:3px}
 .public-review-list{display:grid;gap:15px;margin:12px 0 20px}.public-review-list blockquote{margin:0;padding:0 0 13px;border-bottom:1px solid var(--line)}.public-review-list blockquote p{font:italic 23px/1.25 var(--serif);color:var(--ink)}.public-review-list footer{font-size:10px;margin-top:8px;color:var(--muted)}.public-review-list footer span{color:#a67a50}
+
+.collection-filters{display:flex;flex-wrap:wrap;gap:9px;margin:-4px 0 13px}
+.collection-filters button{min-height:44px;border:1px solid var(--line);background:transparent;padding:9px 17px;color:var(--muted);font-size:12px;transition:background .2s,color .2s,border-color .2s}
+.collection-filters button:hover,.collection-filters button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fffaf5}
+.collection-count{font-size:12px;color:var(--muted);margin-bottom:30px}
+@media(max-width:700px){.collection-filters{gap:7px}.collection-filters button{font-size:11px;padding-inline:12px}.collection-count{margin-bottom:24px}}

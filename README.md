@@ -71,7 +71,7 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `frontend/.env` using th
 
 The `event-inspiration` bucket is private and limits each image to 5 MB of JPG, PNG or WebP. Uploads require a random request ID and private upload token and are accepted for 24 hours after an enquiry is created. The `gallery` bucket is public for portfolio images; only an admin may manage it. The public can read active services, approved reviews and gallery records, but cannot read enquiries or private inspiration images. The visitor form submits details first, then uploads any selected images. If an image fails, the customer is told that the enquiry details were still received.
 
-There is no admin login or dashboard in Phase 2. Admin roles can later be assigned to known Supabase Auth users by a trusted project administrator. Before accepting public enquiries in production, add an abuse-control measure such as CAPTCHA or rate limiting and test the policies against a real project. Do not add the `private` schema to Supabase's exposed API schemas; the public RPC wrappers call its limited internal functions.
+Phase 2 introduced enquiries; the current application also includes the Phase 3 admin workspace described below. Admin roles can later be assigned to known Supabase Auth users by a trusted project administrator. Before accepting public enquiries in production, add an abuse-control measure such as CAPTCHA or rate limiting and test the policies against a real project. Do not add the `private` schema to Supabase's exposed API schemas; the public RPC wrappers call its limited internal functions.
 
 The SQL migration installs the 12 starting services, and `supabase/seed.sql` repeats those rows idempotently for local resets. It contains no customer data. A local `supabase db reset` reapplies the migration and then the seed; never run `db reset --linked` against a project containing real enquiries.
 
@@ -79,7 +79,7 @@ The SQL migration installs the 12 starting services, and `supabase/seed.sql` rep
 
 1. Link the development project, confirm the initial migration is present, and set the public URL and publishable key in `frontend/.env`.
 2. Start the frontend and confirm active services load on Home, Services and Step 3 of Plan Your Event.
-3. Submit a test event with at least one service and one small JPG, PNG or WebP image. The confirmation should show a six-character request reference.
+3. Submit a test event with at least one service and one small JPG, PNG or WebP image. The confirmation should show the server-generated reference and tracking link after the tracking migration is applied.
 4. In Supabase Studio, verify one row in `enquiries`, corresponding rows in `enquiry_services` and `inspiration_images`, and a private object in the `event-inspiration` bucket.
 5. Using the public anon key, verify active services and approved reviews are readable, while a direct `SELECT` on `enquiries` and `inspiration_images` is denied. Verify a sixth inspiration image and an upload without the returned token are rejected.
 
@@ -100,7 +100,7 @@ The customer never sees raw Supabase errors. The request row and service links a
 | `frontend/src/context/`, `hooks/`, `types/` | Shared application state, service loading hook and TypeScript models. |
 | `frontend/src/styles/` | Global responsive theme. |
 | `supabase/migrations/` | Versioned schema, storage and RLS migration. |
-| `supabase/functions/` | Token-checked customer quotation endpoints. |
+| `supabase/functions/` | Customer quotation, tracking, and admin notification endpoints. |
 | `supabase/seed.sql` | Idempotent public service reference data. |
 | `supabase/config.toml` | Local Supabase CLI identity, without credentials. |
 
@@ -337,7 +337,7 @@ supabase functions deploy get-public-quotation --project-ref skcoyeudhwcxjmufhej
 supabase functions deploy respond-to-quotation --project-ref skcoyeudhwcxjmufheje
 ```
 
-The two Phase 4 migrations are `20260924000000_quotations_events.sql` and `20260924010000_save_quotation_draft.sql`. They create `quotations`, `quotation_items`, `quotation_status_history` and `enquiry_notes`, plus admin RLS and narrowly granted RPCs. Both migrations and both functions have already been applied/deployed to project `skcoyeudhwcxjmufheje`. The dashboard labels its `main` branch **PRODUCTION**, so treat this project as live until the owner creates or confirms a separate development environment. Future production projects need the same migrations and functions deployed independently. Keep `private` out of exposed API schemas. The functions use Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; these secrets must stay in the Edge Function environment. If the project requires one allowed browser origin, set the optional server-side `PUBLIC_SITE_ORIGIN` secret to the deployed website origin. The frontend uses only the existing `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and optional `VITE_WHATSAPP_NUMBER`. No new frontend secret is needed.
+The two Phase 4 migrations are `20260924000000_quotations_events.sql` and `20260924010000_save_quotation_draft.sql`. They create `quotations`, `quotation_items`, `quotation_status_history` and `enquiry_notes`, plus admin RLS and narrowly granted RPCs. Integration migrations `20260928000000_quotation_author_lifecycle.sql` and `20260928010000_quotation_token_search_path.sql` preserve records after an admin account is removed and ensure quotation token generation resolves pgcrypto from the trusted extensions schema. Check the linked project's migration history before applying either integration migration. Earlier project setup documented Phase 4 database/function deployment, but that hosted state has not been reverified during this merge. The dashboard labels its `main` branch **PRODUCTION**, so treat this project as live until the owner creates or confirms a separate development environment. Future production projects need the same migrations and functions deployed independently. Keep `private` out of exposed API schemas. The functions use Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; these secrets must stay in the Edge Function environment. If the project requires one allowed browser origin, set the optional server-side `PUBLIC_SITE_ORIGIN` secret to the deployed website origin. The frontend uses only the existing `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and optional `VITE_WHATSAPP_NUMBER`. No new frontend secret is needed.
 
 Before going live, create the first admin as described above, confirm the frontend host rewrites `/quote/:token` to `index.html`, replace any draft terms with owner-approved text, and share a sent quote link from the final website domain. A local-development link points to localhost and will not work for a customer on another device. Never put a service-role key in `frontend/.env` or a `VITE_` variable. The quote token grants access to one quotation, so send it only to the intended customer. Avoid copying token links into public posts or analytics events. Consider expiry dates and abuse controls before public launch.
 
@@ -350,3 +350,115 @@ Before going live, create the first admin as described above, confirm the fronte
 5. Check anonymous access to the four new tables and their admin-only operations. Add an internal note and verify the public quotation response never includes it. Test the mobile quotation page and admin editor.
 
 The Git workflow remains `develop` → `feature/*` → pull request back to `develop`; do not merge an untested quotation branch directly into `main`.
+
+## Customer communication and secure tracking
+
+The customer communication phase adds `/track/:token`, customer-visible updates on enquiry detail pages, tracking-link rotation, and session-preserving public/admin navigation. Customers do not need accounts. After a successful enquiry submission they receive a server-generated reference and a **Track Your Request** link, with a copy action. Partial inspiration-image failures still preserve the request and tracking link. The success page warns customers if the tracking migration has not yet been deployed, without asking them to submit again.
+
+### Database and token security
+
+Apply `supabase/migrations/20260927000000_customer_tracking.sql` after the initial migration. It adds:
+
+- `enquiries.reference`, `tracking_token`, and `tracking_token_created_at`. Existing rows are backfilled, and a database trigger generates values for new enquiries.
+- A sequence for human-readable references such as `GH-E-2026-000123`. It is independent of authorization and continues safely past six digits.
+- 256-bit tracking tokens generated with PostgreSQL `pgcrypto` (`extensions.gen_random_bytes(32)`), encoded as 64 hex characters and protected by a unique constraint. References, IDs and contact details cannot substitute for the token.
+- `customer_updates`, with enquiry ownership, message, flexible type, visibility, server-recorded author and creation time. RLS permits only admins to read or mutate this table. Anonymous direct enquiry/update reads remain denied.
+- `customer_update_deliveries`, a private email attempt audit with `PENDING`, `ACCEPTED`, `FAILED` and `UNKNOWN` states. Admins may read it; only server credentials may write. It is not returned to customers.
+- `regenerate_tracking_token`, an admin-authorized RPC. Rotation replaces the credential and creation time but preserves the reference and updates. Normal status/message updates never rotate links.
+- `customer_tracking_snapshot`, a **service-role-only** RPC with an explicit customer-safe projection. Anonymous and authenticated clients cannot call it. The Edge Function is the public boundary.
+
+The private schema must remain outside the exposed API schemas. Neither the frontend nor its Vite environment contains a service-role key. No SELECT policy was added for anonymous access to enquiry rows, customer updates, internal notes, or notification records.
+
+Tracking links are bearer credentials: anyone with the link can read that request's safe details and updates until the link is rotated. Do not put tokens in analytics, application logs, error messages or support screenshots. The page uses `no-referrer` and `noindex, nofollow`; the endpoint uses `Cache-Control: no-store`. Configure the static host to avoid logging full `/track/*` paths, return `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow` for these routes, and keep monitoring tools from collecting their URLs. Serve the SPA fallback for `/track/*` as for other React routes.
+
+### Customer page and status meaning
+
+`get-customer-tracking` receives `{ "token": "<secure-token>" }` by POST. It retrieves one matching enquiry and returns reference, event type/date/time/location/guest count, a customer-friendly status, and visible updates ordered newest first. It never queries `enquiry_notes`, returns submitted notes, customer email/phone, upload tokens, admin identities, notification logs, or raw enquiry objects. Invalid and rotated links receive the same generic 404 response. Unexpected failures produce a friendly unavailable response.
+
+The public page shows current status, an evidence-based progress tracker, latest update, update history and configured contact actions. It refreshes every 30 seconds while visible, and on focus. This uses the secure endpoint; it does not subscribe customers to private database tables. A revoked link clears the visible data on the next check. Completed and cancelled requests retain their update history. A current status is not a historical audit trail, so the UI does not claim skipped milestones were completed.
+
+### Admin workflow and notes
+
+Open `/admin/enquiries/:id` → **Customer Updates**. Choose a type, optionally insert a template, edit the final message and save it. Saving publishes the update on the tracking page. WhatsApp and email are separate, explicit notification actions. Templates live in `frontend/src/config/customerUpdateTemplates.ts`; future text update types are supported by the database.
+
+Customer messages are distinct from the enquiry's submitted `notes` field and the admin-only `enquiry_notes` table. The tracking function never returns either kind of private note.
+
+Admins can copy the customer link or select **Regenerate Tracking Link**. The confirmation states that the customer's previous link will stop working. Share the replacement link after rotation. Deleting a customer update removes it from tracking; it cannot recall a notification already shared outside the app.
+
+**View Website** in the admin header navigates to `/` without signing out. An authenticated user whose verified profile has `role = 'admin'` sees **Back to Admin** on the public site. These links do not modify identity or role. Database authorization remains enforced by RLS.
+
+### WhatsApp and business contacts
+
+WhatsApp sharing opens `wa.me` with the customer's configured WhatsApp number and an editable prefilled message containing the secure tracking URL. Zambian local numbers are normalized to `260`; international numbers are supported. Opening WhatsApp does not automatically send a message, and no `SENT` flag is recorded. No unofficial WhatsApp API is used.
+
+Set only owner-verified business details in the frontend's public environment:
+
+```env
+VITE_WHATSAPP_NUMBER=
+VITE_CONTACT_EMAIL=
+VITE_CONTACT_PHONE=
+VITE_PUBLIC_SITE_URL=
+```
+
+`VITE_PUBLIC_SITE_URL` should be the deployed HTTPS site origin, without a path. It controls copied/shared links; local development falls back to the current origin. No business number or email has been invented. If none is configured, the existing GiftHeaven Instagram page is the contact fallback. Customer replies use these external contact actions; there is no chat backend.
+
+### Email architecture and required setup
+
+`send-customer-update` accepts only an `updateId` as its input of interest. It verifies the bearer JWT with Supabase Auth `getUser`, checks the matching admin profile, then retrieves the saved visible update and recipient from the database. Browser-supplied recipient, message and link fields are ignored. The function uses `verify_jwt = false` in CLI configuration because authorization is explicitly verified in its handler, including projects with asymmetric signing keys. This does **not** permit anonymous delivery.
+
+No email provider was configured in the baseline. A Resend adapter is implemented, but email is not live until an operator configures a verified sending domain and server-only secrets:
+
+```env
+RESEND_API_KEY=
+CUSTOMER_UPDATE_EMAIL_FROM=
+PUBLIC_SITE_URL=
+```
+
+`PUBLIC_SITE_URL` must be the real HTTPS frontend origin. Store these in Supabase Edge Function secrets, never in a `VITE_` variable. The blank template is `supabase/functions/.env.example`. Hosted Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to functions. When configuration is missing, the UI reports that email requires configuration and the saved customer update remains available.
+
+A unique database claim and provider idempotency key prevent concurrent duplicate sends. `ACCEPTED` means accepted by the provider, not delivered to the inbox. `PENDING`/`UNKNOWN` attempts are not automatically retried. A trusted operator must inspect the provider and delivery log before clearing an unsuccessful claim for another attempt; never clear an accepted claim merely to retry. Provider webhooks/delivery confirmation are outside this phase. No real customer emails or WhatsApp messages are sent by the test suite.
+
+Provider references: [Resend email API](https://resend.com/docs/api-reference/emails/send-email), [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys), [Supabase JWT verification](https://supabase.com/docs/reference/javascript/auth-getuser).
+
+### Quotation, payment and receipt integration boundary
+
+The quotations/events feature is present, but the tracking response still intentionally contains `quotation: null`, `payment: null`, and `receipts: []` until an explicit, customer-safe integration is implemented and tested. The quotation is available separately through its own secure `/quote/:token` link. Tracking does not infer a published quote from an internal `QUOTED` status; it displays **Quotation Being Prepared**. Payment and receipt features are not implemented. Do not read arbitrary optional tables or expose raw payment/provider data to manufacture an integration.
+
+### Deployment and acceptance checklist
+
+The migration and Edge Functions are implemented and checked locally. They have **not** been applied or deployed to the hosted project by this phase. Production credentials and email configuration are not supplied by this repository.
+
+1. Use the Supabase CLI against the intended development/staging project. Run `supabase migration list` and reconcile its history first. If a separate unmerged feature's migration is already on that project, do not use `db reset --linked` or overwrite its history to force this branch through.
+2. Review `supabase db push --dry-run`, then apply the tracking migration with `supabase db push` after that history is reconciled. Existing enquiries are backfilled in the migration transaction; no customer data is deleted.
+3. Deploy both functions:
+
+   ```sh
+   supabase functions deploy get-customer-tracking
+   supabase functions deploy send-customer-update
+   ```
+
+4. Configure the verified business contact and HTTPS site origin on the frontend. Configure email secrets only if email delivery is required. Deploy the frontend after the database/functions.
+5. Run real staging acceptance with disposable enquiries and an authorized admin: submit, save tracking link, add an update, check anonymous tracking, rotate and verify revocation, verify direct anonymous reads fail, and verify admin/public navigation/logout. Confirm internal notes never appear in the response.
+6. Verify WhatsApp's prefilled message manually without sending to an unintended recipient. Email acceptance/delivery requires the configured provider and an approved test recipient. Payment and receipt acceptance must wait until those modules are implemented.
+
+### Automated tests
+
+From `frontend/`:
+
+```sh
+npm test
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+`npm test` runs handler tests and real PostgreSQL migration/RLS tests using **PGlite**, a development-only embedded PostgreSQL runtime. It is test infrastructure, not an application backend. The harness supplies minimal Supabase-owned `auth`/`storage` schemas, then executes both application migrations unchanged. It covers backfill, automatic creation, admin CRUD, anonymous/non-admin denial, token isolation, safe projection, hidden messages, rotation and internal-note exclusion. Handler tests cover invalid tokens, safe errors, bounded requests, statuses, admin verification, trusted recipients, unconfigured email and duplicate/uncertain notification attempts.
+
+Browser tests use intercepted synthetic Supabase responses on a separate Vite port (`5184`). They exercise the actual React interface, but are not live Supabase or provider acceptance tests. They check 360/390/768/1280px layouts, tracking states/refresh/revocation, customer updates and templates, copy/share/rotation, admin/public navigation, logout, public/admin route smoke tests and enquiry submission. Screenshots are written to ignored `frontend/test-results/`.
+
+To use an installed Chrome instead of downloading Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to that Chrome executable when running `npm run test:browser`. Edge Function type checks can be repeated from the root with:
+
+```sh
+deno check supabase/functions/get-customer-tracking/index.ts supabase/functions/send-customer-update/index.ts
+```

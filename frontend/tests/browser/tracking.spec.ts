@@ -1,0 +1,190 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { customerStatus, trackingTimeline } from '../../../supabase/functions/_shared/tracking';
+
+// All requests are intercepted. These fixtures never touch a real Supabase
+// project, customer record, WhatsApp chat or email provider.
+const token = '1'.repeat(64);
+const rotated = '2'.repeat(64);
+const id = '00000000-0000-4000-8000-000000000001';
+const timestamp = '2099-09-27T10:00:00Z';
+const enquiry = {
+  id, customer_name: 'Test Customer', email: 'customer@example.test', phone: '000000000', whatsapp: '0970000000',
+  event_type: 'Dinner', custom_event_type: null, event_date: '2099-10-24', event_time: '18:00:00',
+  location: 'Test garden, Lusaka', venue_name: null, venue_type: 'Outdoor', guest_count: 20,
+  budget: 'K2,500 - K5,000', style: 'Elegant', custom_style: null, colours: 'Cream and rose',
+  notes: 'PRIVATE CUSTOMER NOTE', status: 'REVIEWING', created_at: timestamp, updated_at: timestamp,
+  reference: 'GH-E-2099-000001', tracking_token: token, tracking_token_created_at: timestamp,
+};
+const service = { id, name: 'Dinner Setup', slug: 'dinner-setup', description: 'A thoughtful setting for a special meal.', active: true, display_order: 1, image_url: null, created_at: timestamp, updated_at: timestamp };
+const user = { id, aud: 'authenticated', role: 'authenticated', email: 'admin@example.test', app_metadata: {}, user_metadata: {}, created_at: timestamp };
+const encoded = Buffer.from(JSON.stringify({ exp: 4102444800, sub: id, aud: 'authenticated', role: 'authenticated' })).toString('base64url');
+const fakeSession = { access_token: `eyJhbGciOiJIUzI1NiJ9.${encoded}.synthetic-signature`, refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_in: 3600, user };
+
+type Update = { id: string; enquiry_id: string; message: string; update_type: string; created_at: string; created_by: string; visible_to_customer: boolean };
+async function mockBackend(page: Page, initialStatus = 'REVIEWING') {
+  const state = { token, status: initialStatus, updates: [
+    { id: '00000000-0000-4000-8000-000000000002', enquiry_id: id, message: 'We are reviewing the venue details. Please let us know if anything changes.', update_type: 'INFORMATION_REQUIRED', created_at: timestamp, created_by: id, visible_to_customer: true },
+    { id: '00000000-0000-4000-8000-000000000003', enquiry_id: id, message: 'Thank you for your request. We look forward to helping you celebrate.', update_type: 'GENERAL', created_at: '2099-09-26T09:00:00Z', created_by: id, visible_to_customer: true },
+  ] as Update[], submits: 0, emailCalls: 0 };
+  await page.route('http://127.0.0.1:54325/**', async route => {
+    const req = route.request(); const url = new URL(req.url()); const path = url.pathname;
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
+    const respond = (body: unknown, status = 200) => route.fulfill({ status, headers, body: JSON.stringify(body) });
+    if (req.method() === 'OPTIONS') return respond({});
+    if (path.endsWith('/auth/v1/token')) return respond(fakeSession);
+    if (path.endsWith('/auth/v1/user')) return respond(user);
+    if (path.endsWith('/auth/v1/logout')) return respond({});
+    if (path.endsWith('/functions/v1/get-customer-tracking')) {
+      if (req.postDataJSON().token !== state.token) return respond({ error: 'This tracking link is invalid or no longer active.' }, 404);
+      const status = customerStatus(state.status);
+      return respond({ reference: enquiry.reference, eventType: enquiry.event_type, eventDate: enquiry.event_date, eventTime: enquiry.event_time, location: enquiry.location, guestCount: enquiry.guest_count, status, timeline: trackingTimeline(status), updates: state.updates.filter(u => u.visible_to_customer).map(u => ({ id: u.id, message: u.message, type: u.update_type, createdAt: u.created_at })), quotation: null, payment: null, receipts: [] });
+    }
+    if (path.endsWith('/functions/v1/get-public-quotation')) return respond({ error: 'This quotation link is invalid.' }, 404);
+    if (path.endsWith('/functions/v1/send-customer-update')) { state.emailCalls++; return respond({ status: 'NOT_CONFIGURED', message: 'Email delivery requires configuration.' }, 503); }
+    if (path.endsWith('/rpc/regenerate_tracking_token')) { state.token = rotated; return respond({ tracking_token: rotated, tracking_token_created_at: timestamp }); }
+    if (path.endsWith('/rpc/submit_enquiry')) { state.submits++; return respond({ enquiry_id: id, upload_token: id, reference: enquiry.reference, tracking_token: state.token }); }
+    if (path.endsWith('/profiles')) return respond({ id, role: 'admin', full_name: 'Test Admin', created_at: timestamp, updated_at: timestamp });
+    if (path.endsWith('/enquiries')) {
+      if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...headers, 'content-range': '0-0/1' }, body: '' });
+      const row = { ...enquiry, tracking_token: state.token };
+      return respond(url.searchParams.has('id') ? row : [row]);
+    }
+    if (path.endsWith('/enquiry_services')) return respond([{ service_id: id }]);
+    if (path.endsWith('/services')) return respond([service]);
+    if (path.endsWith('/customer_updates')) {
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON();
+        const saved = { ...body, id: '00000000-0000-4000-8000-000000000004', created_at: timestamp, created_by: id };
+        state.updates.unshift(saved); return respond(saved);
+      }
+      if (req.method() === 'DELETE') { state.updates = state.updates.filter(u => `eq.${u.id}` !== url.searchParams.get('id')); return respond({}); }
+      return respond(state.updates);
+    }
+    if (path.endsWith('/quotations')) return respond(url.searchParams.has('enquiry_id') || url.searchParams.has('id') ? null : []);
+    if (path.endsWith('/enquiry_notes')) return respond([]);
+    if (['/gallery_images', '/reviews', '/inspiration_images'].some(suffix => path.endsWith(suffix))) return respond([]);
+    return respond({ error: `Unexpected test endpoint ${path}` }, 501);
+  });
+  return state;
+}
+async function login(page: Page) {
+  await page.goto('/admin/login');
+  await page.getByLabel('Email').fill('admin@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-test-password');
+  await page.getByRole('button', { name: /sign in/i }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+}
+
+for (const width of [360, 390, 768, 1280]) {
+  test(`customer tracking is readable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 }); await mockBackend(page);
+    await page.goto(`/track/${token}`);
+    await expect(page.getByRole('heading', { name: 'Under Review', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Latest Update' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Update History' })).toBeVisible();
+    await expect(page.getByText(enquiry.reference, { exact: true })).toBeVisible();
+    await expect(page.getByText('PRIVATE CUSTOMER NOTE')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Back to Admin/ })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+    await page.screenshot({ path: `test-results/tracking-${width}.png`, fullPage: true });
+  });
+}
+
+test('tracking refreshes customer updates and clears revoked links', async ({ page }) => {
+  const state = await mockBackend(page); await page.goto(`/track/${token}`);
+  await expect(page.getByText(enquiry.reference, { exact: true })).toBeVisible();
+  state.updates[0].message = 'A newly saved update';
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText('A newly saved update')).toBeVisible();
+  state.token = rotated;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('heading', { name: /couldn’t find/ })).toBeVisible();
+  await expect(page.getByText('A newly saved update')).toHaveCount(0);
+});
+
+test('invalid tracking token fails safely, offers contact', async ({ page }) => {
+  await mockBackend(page); await page.goto('/track/not-a-token');
+  await expect(page.getByRole('heading', { name: /couldn’t find/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Contact on Instagram/ })).toBeVisible();
+});
+
+test('invalid quotation link fails without customer details', async ({ page }) => {
+  await mockBackend(page); await page.goto('/quote/not-a-token');
+  await expect(page.getByRole('heading', { name: 'Quotation unavailable' })).toBeVisible();
+  await expect(page.getByText('PRIVATE CUSTOMER NOTE')).toHaveCount(0);
+});
+
+for (const [state, label] of [['CANCELLED', 'Event Cancelled'], ['COMPLETED', 'Event Completed'], ['QUOTED', 'Quotation Being Prepared']]) {
+  test(`${state} status is honest and preserves updates`, async ({ page }) => {
+    await mockBackend(page, state); await page.goto(`/track/${token}`);
+    await expect(page.getByRole('heading', { name: label, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Latest Update' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Quotation' })).toHaveCount(0);
+  });
+}
+
+test('admin updates, link rotation, navigation, route regression and logout', async ({ page, context }) => {
+  const state = await mockBackend(page); await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await login(page);
+  for (const route of ['/admin', '/admin/enquiries', '/admin/quotations', '/admin/events', '/admin/services', '/admin/gallery', '/admin/reviews']) {
+    await page.goto(route); await expect(page.locator('h1')).toBeVisible();
+    await expect(page.getByRole('link', { name: /View Website/ })).toBeVisible();
+  }
+  await page.goto(`/admin/enquiries/${id}`);
+  await expect(page.getByRole('heading', { name: 'Customer Updates' })).toBeVisible();
+  await expect(page.getByText('PRIVATE CUSTOMER NOTE')).toBeVisible();
+  await page.getByRole('button', { name: 'Add Customer Update' }).click();
+  await page.getByLabel('Update Type').selectOption('INFORMATION_REQUIRED');
+  await page.getByRole('button', { name: 'Use message template' }).click();
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Please confirm your venue.');
+  await page.getByRole('button', { name: 'Save Customer Update' }).click();
+  await expect(page.getByText('Please confirm your venue.', { exact: true })).toBeVisible();
+  expect(state.updates[0].message).toBe('Please confirm your venue.');
+  await page.getByRole('button', { name: 'Copy Customer Tracking Link' }).click();
+  await expect(page.getByText('Tracking link copied.', { exact: true })).toBeVisible();
+  const share = page.getByRole('link', { name: /Share via WhatsApp/ }).first();
+  expect(decodeURIComponent(await share.getAttribute('href') ?? '')).toContain(`/track/${token}`);
+  expect(await share.getAttribute('href')).not.toContain('/admin');
+  // Mock provider only; no real notification is sent.
+  await page.getByRole('button', { name: 'Send via Email' }).first().click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Email is not configured' })).toBeVisible(); expect(state.emailCalls).toBe(1);
+  await page.getByRole('button', { name: 'Regenerate Tracking Link', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText("invalidate the customer's previous tracking link");
+  await page.getByRole('button', { name: 'Regenerate link', exact: true }).click();
+  await expect(page.getByText(/Tracking link regenerated/)).toBeVisible();
+  expect(decodeURIComponent(await share.getAttribute('href') ?? '')).toContain(`/track/${rotated}`);
+  await page.screenshot({ path: 'test-results/admin-customer-updates.png', fullPage: true });
+  await page.getByRole('button', { name: 'Delete update', exact: true }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete update', exact: true }).click();
+  await expect(page.getByText('Please confirm your venue.', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: /View Website/ }).click();
+  await expect(page).toHaveURL('http://127.0.0.1:5184/');
+  await expect(page.getByRole('link', { name: 'Back to Admin' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Admin' }).click(); await expect(page).toHaveURL(/\/admin$/);
+  await page.getByRole('button', { name: 'Log out' }).click(); await expect(page).toHaveURL(/\/admin\/login$/);
+  await page.goto('/'); await expect(page.getByRole('link', { name: 'Back to Admin' })).toHaveCount(0);
+});
+
+test('public routes and enquiry submission retain working flow with tracking success', async ({ page }) => {
+  const state = await mockBackend(page);
+  for (const path of ['/', '/services', '/gallery', '/about', '/contact']) {
+    await page.goto(path); await expect(page.locator('h1')).toBeVisible();
+  }
+  await page.goto('/plan-your-event');
+  await page.getByText('Dinner', { exact: true }).click();
+  const next = page.getByRole('button', { name: 'Continue →', exact: true });
+  await next.click();
+  await page.getByLabel('Event date').fill('2099-10-24'); await page.getByLabel('Location', { exact: true }).fill('Test garden, Lusaka');
+  await next.click(); await page.locator('.event-choice').filter({ hasText: 'Dinner Setup' }).click(); await next.click();
+  await page.getByText('Elegant', { exact: true }).click(); await next.click();
+  await next.click(); await next.click();
+  await page.getByLabel('Full name').fill('Test Customer'); await page.getByLabel('Phone number', { exact: true }).fill('0970000000');
+  await next.click(); await page.getByRole('button', { name: 'Request My Quotation' }).click();
+  await expect(page.getByRole('heading', { name: /has been received/ })).toBeVisible();
+  await expect(page.getByText(`Reference: ${enquiry.reference}`, { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Track Your Request' })).toHaveAttribute('href', `/track/${token}`);
+  expect(state.submits).toBe(1);
+});

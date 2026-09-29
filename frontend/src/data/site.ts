@@ -1,3 +1,10 @@
+import { collectionPhotos } from './collections';
+
+function validatedPublicSiteUrl(value: string | undefined): string {
+  if (!value) return '';
+  try { const url = new URL(value); return url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)) ? url.origin : ''; } catch { return ''; }
+}
+
 export const site = {
   name: 'GiftHeaven',
   location: 'Lusaka, Zambia',
@@ -5,7 +12,9 @@ export const site = {
   instagramHandle: '@giftheaven.zm',
   // Only a verified business number should be put in this public Vite variable.
   whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER?.replace(/\D/g, '') ?? '',
-  email: '',
+  email: import.meta.env.VITE_CONTACT_EMAIL?.trim() ?? '',
+  phone: import.meta.env.VITE_CONTACT_PHONE?.trim().replace(/[^+0-9]/g, '') ?? '',
+  publicSiteUrl: validatedPublicSiteUrl(import.meta.env.VITE_PUBLIC_SITE_URL),
 };
 
 export type PortfolioItem = {
@@ -17,13 +26,14 @@ export type PortfolioItem = {
 };
 
 export const portfolio: PortfolioItem[] = [
-  { id: 'birthday-black-gold', title: 'A celebration in black and gold', category: 'Birthday styling', description: 'An indoor birthday table with black and gold accents, white flowers and a balloon backdrop.', image: '/images/birthday-black-gold.jpg' },
-  { id: 'garden-picnic-ivory', title: 'Under the open sky', category: 'Garden picnics', description: 'A white picnic tent with soft cushions, a low table and an umbrella in a leafy garden.', image: '/images/garden-picnic-ivory.jpg' },
-  { id: 'baby-shower-cream-gold', title: 'A little one to celebrate', category: 'Baby showers', description: 'A baby shower table with cream and gold details, flowers and a balloon backdrop.', image: '/images/baby-shower-cream-gold.jpg' },
-  { id: 'rooftop-birthday-lunch', title: 'Lunch above the city', category: 'Birthday lunches', description: 'A rooftop birthday lunch with red flowers, white table linens and a balloon backdrop.', image: '/images/rooftop-birthday-lunch.jpg' },
-  { id: 'fiftieth-birthday-table', title: 'A golden milestone', category: 'Birthday dinners', description: 'An elegant fiftieth birthday table with gold and black details in a warmly lit venue.', image: '/images/fiftieth-birthday-table.jpg' },
-  { id: 'burgundy-birthday-dinner', title: 'An evening to remember', category: 'Dinner setups', description: 'A burgundy birthday dinner table with softly glowing lamps and a balloon backdrop.', image: '/images/burgundy-birthday-dinner.jpg' },
-  { id: 'garden-picnic-pink', title: 'A little blush, a lot of joy', category: 'Garden picnics', description: 'A pink picnic setup with a white tent, flowers and a low table beneath a garden tree.', image: '/images/garden-picnic-pink.jpg' },
+  { id: 'birthday-black-gold', title: 'A celebration in black and gold', category: 'Birthdays', description: 'An indoor birthday table with black and gold accents, white flowers and a balloon backdrop.', image: '/images/birthday-black-gold.jpg' },
+  { id: 'garden-picnic-ivory', title: 'Under the open sky', category: 'Picnics', description: 'A white picnic tent with soft cushions, a low table and an umbrella in a leafy garden.', image: '/images/garden-picnic-ivory.jpg' },
+  { id: 'baby-shower-cream-gold', title: 'A little one to celebrate', category: 'Baby Showers', description: 'A baby shower table with cream and gold details, flowers and a balloon backdrop.', image: '/images/baby-shower-cream-gold.jpg' },
+  { id: 'rooftop-birthday-lunch', title: 'Lunch above the city', category: 'Birthdays', description: 'A rooftop birthday lunch with red flowers, white table linens and a balloon backdrop.', image: '/images/rooftop-birthday-lunch.jpg' },
+  { id: 'fiftieth-birthday-table', title: 'A golden milestone', category: 'Birthdays', description: 'An elegant fiftieth birthday table with gold and black details in a warmly lit venue.', image: '/images/fiftieth-birthday-table.jpg' },
+  { id: 'burgundy-birthday-dinner', title: 'An evening to remember', category: 'Birthdays', description: 'A burgundy birthday dinner table with softly glowing lamps and a balloon backdrop.', image: '/images/burgundy-birthday-dinner.jpg' },
+  { id: 'garden-picnic-pink', title: 'A little blush, a lot of joy', category: 'Picnics', description: 'A pink picnic setup with a white tent, flowers and a low table beneath a garden tree.', image: '/images/garden-picnic-pink.jpg' },
+  ...collectionPhotos,
 ];
 
 export const services = [
