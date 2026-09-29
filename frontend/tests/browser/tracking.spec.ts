@@ -40,6 +40,7 @@ async function mockBackend(page: Page, initialStatus = 'REVIEWING', profileRole 
       const status = customerStatus(state.status);
       return respond({ reference: enquiry.reference, eventType: enquiry.event_type, eventDate: enquiry.event_date, eventTime: enquiry.event_time, location: enquiry.location, guestCount: enquiry.guest_count, status, timeline: trackingTimeline(status), updates: state.updates.filter(u => u.visible_to_customer).map(u => ({ id: u.id, message: u.message, type: u.update_type, createdAt: u.created_at })), quotation: null, payment: null, receipts: [] });
     }
+    if (path.endsWith('/functions/v1/get-public-quotation')) return respond({ error: 'This quotation link is invalid.' }, 404);
     if (path.endsWith('/functions/v1/send-customer-update')) { state.emailCalls++; return respond({ status: 'NOT_CONFIGURED', message: 'Email delivery requires configuration.' }, 503); }
     if (path.endsWith('/rpc/regenerate_tracking_token')) { state.token = rotated; return respond({ tracking_token: rotated, tracking_token_created_at: timestamp }); }
     if (path.endsWith('/rpc/submit_enquiry')) { state.submits++; return respond({ enquiry_id: id, upload_token: id, reference: enquiry.reference, tracking_token: state.token }); }
@@ -60,6 +61,8 @@ async function mockBackend(page: Page, initialStatus = 'REVIEWING', profileRole 
       if (req.method() === 'DELETE') { state.updates = state.updates.filter(u => `eq.${u.id}` !== url.searchParams.get('id')); return respond({}); }
       return respond(state.updates);
     }
+    if (path.endsWith('/quotations')) return respond(url.searchParams.has('enquiry_id') || url.searchParams.has('id') ? null : []);
+    if (path.endsWith('/enquiry_notes')) return respond([]);
     if (['/gallery_images', '/reviews', '/inspiration_images'].some(suffix => path.endsWith(suffix))) return respond([]);
     return respond({ error: `Unexpected test endpoint ${path}` }, 501);
   });
@@ -108,6 +111,12 @@ test('invalid tracking token fails safely, offers contact', async ({ page }) => 
   await expect(page.getByRole('link', { name: /Contact on Instagram/ })).toBeVisible();
 });
 
+test('invalid quotation link fails without customer details', async ({ page }) => {
+  await mockBackend(page); await page.goto('/quote/not-a-token');
+  await expect(page.getByRole('heading', { name: 'Quotation unavailable' })).toBeVisible();
+  await expect(page.getByText('PRIVATE CUSTOMER NOTE')).toHaveCount(0);
+});
+
 for (const [state, label] of [['CANCELLED', 'Event Cancelled'], ['COMPLETED', 'Event Completed'], ['QUOTED', 'Quotation Being Prepared']]) {
   test(`${state} status is honest and preserves updates`, async ({ page }) => {
     await mockBackend(page, state); await page.goto(`/track/${token}`);
@@ -121,7 +130,7 @@ test('admin updates, link rotation, navigation, route regression and logout', as
   test.setTimeout(60_000);
   const state = await mockBackend(page); await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await login(page);
-  for (const route of ['/admin', '/admin/account', '/admin/enquiries', '/admin/services', '/admin/gallery', '/admin/reviews']) {
+  for (const route of ['/admin', '/admin/account', '/admin/enquiries', '/admin/quotations', '/admin/events', '/admin/services', '/admin/gallery', '/admin/reviews']) {
     await page.goto(route); await expect(page.locator('h1')).toBeVisible();
     await expect(page.getByRole('link', { name: /Open Website/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Open Website/ })).toHaveAttribute('target', '_blank');
@@ -147,7 +156,7 @@ test('admin updates, link rotation, navigation, route regression and logout', as
   expect(await share.getAttribute('href')).not.toContain('/admin');
   // Mock provider only; no real notification is sent.
   await page.getByRole('button', { name: 'Send via Email' }).first().click();
-  await expect(page.getByRole('alert')).toContainText('Email is not configured'); expect(state.emailCalls).toBe(1);
+  await expect(page.getByRole('alert').filter({ hasText: 'Email is not configured' })).toBeVisible(); expect(state.emailCalls).toBe(1);
   await page.getByRole('button', { name: 'Regenerate Tracking Link', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText("invalidate the customer's previous tracking link");
   await page.getByRole('button', { name: 'Regenerate link', exact: true }).click();

@@ -5,6 +5,7 @@ import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import './styles/global.css';
 import './styles/admin.css';
+import './styles/quotation.css';
 import './styles/tracking.css';
 import './styles/account-menu.css';
 
