@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { portfolio, site } from '../../data/site';
+import { useBusinessSettings } from '../../context/BusinessSettingsContext';
 import { PortfolioPhoto } from '../../components/PortfolioPhoto';
 import { ArrowIcon } from '../../components/Icons';
 import CallToAction from '../../components/CallToAction';
@@ -10,6 +11,8 @@ import type { GalleryImage } from '../../types/database';
 const preferredCategories = ['Birthdays', 'Baby Showers', 'Picnics', 'Dinners', 'Milestones', 'Weddings & Engagements', 'Gift Packaging'];
 
 export default function Gallery() {
+  const { settings } = useBusinessSettings();
+  const instagram = settings.instagram_url || site.instagram;
   const [managed, setManaged] = useState<GalleryImage[]>([]);
   const [category, setCategory] = useState('All');
   const [loading, setLoading] = useState(isSupabaseConfigured);
@@ -49,7 +52,7 @@ export default function Gallery() {
         {visibleManaged.map(item => <article key={item.id} className="gallery-item"><span className="photo"><img src={galleryImageUrl(item.storage_path)} alt={item.description || item.title || 'GiftHeaven event setup'} loading="lazy" /></span><div className="photo-caption"><div><h2>{item.title || 'A GiftHeaven celebration'}</h2><p>{item.category || 'Event styling'}</p></div></div></article>)}
         {visiblePortfolio.map(item => <article key={item.id} className="gallery-item"><PortfolioPhoto item={item} /><div className="photo-caption"><div><h2>{item.title}</h2><p>{item.category}</p></div></div></article>)}
       </section>}
-      <div className="gallery-bottom"><p>Selected details from the GiftHeaven portfolio.</p><a className="text-link" href={site.instagram} target="_blank" rel="noreferrer">Discover more on Instagram <ArrowIcon /></a></div>
+      <div className="gallery-bottom"><p>Selected details from the GiftHeaven portfolio.</p><a className="text-link" href={instagram} target="_blank" rel="noreferrer">Discover more on Instagram <ArrowIcon /></a></div>
     </div>
     <CallToAction />
   </>;

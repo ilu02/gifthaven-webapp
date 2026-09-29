@@ -1,5 +1,15 @@
 # GiftHeaven web app
 
+## Production readiness (Phase 6)
+
+The production deployment steps are in [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md). This repository provides code and configuration; it does not prove that the hosted Supabase project or Vercel site has been deployed or accepted.
+
+`/admin/settings` stores one public, customer-safe `business_settings` row. The migration is `supabase/migrations/20260929000000_business_settings.sql`. Everyone may read published contact/branding settings, but only a verified `profiles.role = 'admin'` user may update the row. The database stamps the editor and update time. Settings cover business/contact details, social links, default currency, quotation terms, payment instructions and deposit defaults. Public contact/footer actions consume the shared settings provider. Verify all values with the business owner before publishing. Quote defaults and transactional payment instructions still require explicit integration with the quotation/payment workflows; entering them in settings alone does not alter existing quotes.
+
+The Vercel project root is `frontend/`. Its `vercel.json` rewrites direct SPA requests to `index.html` so `/admin`, `/track/:token`, and `/quote/:token` can be refreshed. Configure frontend-safe `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` in Vercel. `VITE_SITE_URL` is the HTTPS public origin; local development falls back to the current browser origin. Existing `VITE_PUBLIC_SITE_URL` remains accepted for older deployments. Keep service-role, email provider and payment secrets in Supabase Edge Function secrets only. Missing Supabase frontend configuration disables backend operations; set these variables before production deployment.
+
+The tracked CI workflow runs type checks, database/function unit tests and a production build on PRs to `develop` and `main` without production secrets. A global error boundary provides a safe fallback for render failures. Monitoring is not connected; choose a provider and alert destination in production. Server-side rate limiting for public token endpoints and enquiry submissions also remains an operational requirement. Edge Functions allow local development origins and the configured `PUBLIC_SITE_ORIGIN`; verify this setting at deployment. No payment or receipt implementation exists in this branch. Read the checklist for backup, storage, Auth URL, Edge Function, staging and live verification steps.
+
 An event styling, décor and gifting portfolio with a quotation enquiry flow for GiftHeaven.zm in Lusaka. The stack is React, Vite, TypeScript, React Router and the Supabase JavaScript SDK.
 
 This workspace is the project root. The application lives in `frontend/`, and versioned database setup lives under `supabase/`.
@@ -385,7 +395,7 @@ Customer messages are distinct from the enquiry's submitted `notes` field and th
 
 Admins can copy the customer link or select **Regenerate Tracking Link**. The confirmation states that the customer's previous link will stop working. Share the replacement link after rotation. Deleting a customer update removes it from tracking; it cannot recall a notification already shared outside the app.
 
-**View Website** in the admin header navigates to `/` without signing out. An authenticated user whose verified profile has `role = 'admin'` sees **Back to Admin** on the public site. These links do not modify identity or role. Database authorization remains enforced by RLS.
+**Open Website** in the admin header opens `/` in a new tab without signing out. An authenticated user whose verified profile has `role = 'admin'` sees an account menu with **Open Admin Console** on the public site. These links do not modify identity or role. Database authorization remains enforced by RLS.
 
 ### WhatsApp and business contacts
 

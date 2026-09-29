@@ -14,7 +14,7 @@ export const site = {
   whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER?.replace(/\D/g, '') ?? '',
   email: import.meta.env.VITE_CONTACT_EMAIL?.trim() ?? '',
   phone: import.meta.env.VITE_CONTACT_PHONE?.trim().replace(/[^+0-9]/g, '') ?? '',
-  publicSiteUrl: validatedPublicSiteUrl(import.meta.env.VITE_PUBLIC_SITE_URL),
+  publicSiteUrl: validatedPublicSiteUrl(import.meta.env.VITE_SITE_URL || import.meta.env.VITE_PUBLIC_SITE_URL),
 };
 
 export type PortfolioItem = {

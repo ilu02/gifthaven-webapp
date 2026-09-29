@@ -1,0 +1,61 @@
+# GiftHeaven production checklist
+
+This is an operator checklist, not a claim that the hosted project is ready. Use a staging Supabase project and test data before changing the live project.
+
+## Before deployment
+
+- [ ] Confirm `develop` includes the intended features and review the production-readiness PR.
+- [ ] Replace placeholder business details and verify permission to publish portfolio photos and reviews.
+- [ ] Run `npm ci`, `npm run typecheck`, `npm test`, and `npm run build` in `frontend/`.
+
+## Supabase and migrations
+
+- [ ] Create or select the production Supabase project; preserve a separate staging project.
+- [ ] Compare `supabase migration list` with tracked `supabase/migrations/`; reconcile any manually applied changes.
+- [ ] Review `supabase db push --dry-run` against staging, apply there, test, then apply to production. Never reset the linked production database.
+- [ ] Verify RLS and grants on `profiles`, `enquiries`, `enquiry_notes`, `customer_updates`, `quotations`, `business_settings`, and other private tables.
+- [ ] Confirm an anonymous and an ordinary authenticated user cannot read or modify private data.
+
+## Storage
+
+- [ ] Verify the inspiration bucket remains private and public customers cannot read other customers' uploads.
+- [ ] Verify gallery policies permit only authorized admins to upload and change photos.
+- [ ] Check file-size and MIME restrictions, signed URL expiry, and image ownership/consent.
+
+## Edge Functions
+
+- [ ] Deploy tracked functions only after required migrations: `get-customer-tracking`, `send-customer-update`, `get-public-quotation`, `respond-to-quotation`.
+- [ ] Set function secrets through Supabase, never Vite. Configure `PUBLIC_SITE_URL` and `PUBLIC_SITE_ORIGIN` for the actual HTTPS site where used.
+- [ ] Test malformed, expired, rotated, and cross-customer tokens. Confirm safe errors and no internal notes.
+- [ ] Add server-side abuse controls for public token endpoints and public enquiry submission before broad launch. Client-only throttling is insufficient.
+- [ ] Verify function CORS against production and local origins; set `PUBLIC_SITE_ORIGIN` for the deployed HTTPS frontend. Unknown origins must not receive a CORS allow-origin header.
+
+## Frontend and environment
+
+- [ ] Deploy `frontend/` to Vercel. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` (HTTPS origin). Do not set service-role or provider secrets with `VITE_`.
+- [ ] Verify direct refresh of `/admin`, `/track/:token`, and `/quote/:token` works through `frontend/vercel.json` rewrite.
+- [ ] Check mobile and desktop layouts, loading/empty/error states, keyboard focus, and image quality.
+- [ ] Enter business settings at `/admin/settings`; verify phone, WhatsApp, email, address, social links, quote terms, deposit, and payment instructions.
+
+## Auth, domain and security
+
+- [ ] Connect a domain only after ownership is confirmed; enable HTTPS.
+- [ ] Set Supabase Auth Site URL to production HTTPS origin and allow the local development and production callback URLs.
+- [ ] Create the first Auth user through the Supabase dashboard; assign `profiles.role = 'admin'` using a trusted administrator connection.
+- [ ] Test admin login/logout, non-admin denial, and admin/public navigation.
+- [ ] Scan Git history and deployed environment for accidentally exposed credentials. Rotate any exposed key.
+
+## Testing and post-deployment verification
+
+- [ ] Submit a disposable enquiry; check the admin view, customer tracking link, update history, quote link, and token rotation.
+- [ ] Test quote acceptance and cancellation with disposable data. Payments/receipts are not implemented in the current source.
+- [ ] Test services, gallery, reviews, contact links, account menu, settings, and no-data states.
+- [ ] Test configured email with an approved recipient; a provider-accepted response does not prove inbox delivery. WhatsApp uses manual sharing.
+- [ ] Verify production logs omit tokens, private notes, secrets, and full customer records.
+
+## Backups and monitoring
+
+- [ ] Confirm the actual Supabase plan's database backup schedule and retention in the dashboard. Do not assume backups are enabled.
+- [ ] Schedule and test a restore in a separate project. Export data securely if the plan or retention policy requires it; protect exports as customer data.
+- [ ] Configure an error monitoring provider and alert destination. No DSN or provider is included in source.
+- [ ] Check Edge Function errors, Auth failures, and email delivery logs after launch.

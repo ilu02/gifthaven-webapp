@@ -11,6 +11,7 @@ const links = [
   { to: '/admin/services', label: 'Services' },
   { to: '/admin/gallery', label: 'Gallery' },
   { to: '/admin/reviews', label: 'Reviews' },
+  { to: '/admin/settings', label: 'Settings' },
 ];
 
 export default function AdminLayout() {

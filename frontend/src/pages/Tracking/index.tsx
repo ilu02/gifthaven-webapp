@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { site } from '../../data/site';
+import { useBusinessSettings } from '../../context/BusinessSettingsContext';
 import { getCustomerTracking, TrackingUnavailableError } from '../../services/customerTrackingService';
 import type { CustomerTrackingData, CustomerVisibleUpdate } from '../../types/customerTracking';
 import { trackingUrl, updateTypeLabel, whatsappUrl } from '../../utils/customerCommunication';
@@ -10,8 +11,11 @@ function date(value: string): string {
   return Number.isNaN(parsed.getTime()) ? 'To be confirmed' : new Intl.DateTimeFormat('en-ZM', { day: 'numeric', month: 'long', year: 'numeric' }).format(parsed);
 }
 function ContactActions({ reference }: { reference?: string }) {
-  const whatsapp = whatsappUrl(site.whatsappNumber, `Hello GiftHeaven, I would like help with my event request${reference ? ` ${reference}` : ''}.`);
-  return <div className="tracking-contact-actions">{whatsapp && <a className="button" href={whatsapp} target="_blank" rel="noreferrer">Reply on WhatsApp ↗</a>}{site.phone && <a className="text-link" href={`tel:${site.phone}`}>Call GiftHeaven</a>}{site.email && <a className="text-link" href={`mailto:${site.email}`}>Email GiftHeaven</a>}{!whatsapp && !site.phone && !site.email && <a className="button" href={site.instagram} target="_blank" rel="noreferrer">Contact on Instagram ↗</a>}</div>;
+  const { settings } = useBusinessSettings();
+  const phone = settings.phone || site.phone;
+  const email = settings.email || site.email;
+  const whatsapp = whatsappUrl(settings.whatsapp || site.whatsappNumber, `Hello GiftHeaven, I would like help with my event request${reference ? ` ${reference}` : ''}.`);
+  return <div className="tracking-contact-actions">{whatsapp && <a className="button" href={whatsapp} target="_blank" rel="noreferrer">Reply on WhatsApp ↗</a>}{phone && <a className="text-link" href={`tel:${phone}`}>Call GiftHeaven</a>}{email && <a className="text-link" href={`mailto:${email}`}>Email GiftHeaven</a>}{!whatsapp && !phone && !email && <a className="button" href={settings.instagram_url || site.instagram} target="_blank" rel="noreferrer">Contact on Instagram ↗</a>}</div>;
 }
 function Update({ update, latest = false }: { update: CustomerVisibleUpdate; latest?: boolean }) {
   return <article className={latest ? 'tracking-latest' : 'tracking-history-item'}><div className="tracking-update-heading"><h3>{updateTypeLabel(update.type)}</h3><time dateTime={update.createdAt}>{date(update.createdAt)}</time></div><p className="tracking-message">{update.message}</p></article>;

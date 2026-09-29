@@ -36,6 +36,8 @@ test('tracking migration, capability isolation and role permissions', async t =>
   await db.exec(authorLifecycle);
   const tokenFix = await readFile(new URL('../../supabase/migrations/20260928010000_quotation_token_search_path.sql', import.meta.url), 'utf8');
   await db.exec(tokenFix);
+  const settingsMigration = await readFile(new URL('../../supabase/migrations/20260929000000_business_settings.sql', import.meta.url), 'utf8');
+  await db.exec(settingsMigration);
   const admin = '00000000-0000-4000-8000-000000000001';
   const nonadmin = '00000000-0000-4000-8000-000000000002';
   await db.query('insert into auth.users(id) values ($1), ($2)', [admin, nonadmin]);
@@ -50,6 +52,19 @@ test('tracking migration, capability isolation and role permissions', async t =>
   };
   const query = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows;
   try {
+    await t.test('business settings are public to read but admin-only to change', async () => {
+      await role('anon');
+      const [publicRow] = await query<{business_name: string}>('select business_name from public.business_settings');
+      assert.equal(publicRow.business_name, 'GiftHeaven');
+      await assert.rejects(db.query("update public.business_settings set phone='123456789'"), /permission denied/);
+      await role('authenticated', nonadmin);
+      assert.equal((await query('select business_name from public.business_settings')).length, 1);
+      await assert.rejects(db.query('select updated_by from public.business_settings'), /permission denied/);
+      assert.equal((await query("update public.business_settings set phone='123456789' returning id")).length, 0);
+      await role('authenticated', admin);
+      const [updated] = await query<{phone: string}>("update public.business_settings set phone='123456789' returning phone");
+      assert.equal(updated.phone, '123456789');
+    });
     await t.test('existing records get unique 256-bit tokens and readable references', async () => {
       const [row] = await query<{ tracking_token: string; reference: string; tracking_token_created_at: string }>('select tracking_token,reference,tracking_token_created_at from public.enquiries');
       assert.match(row.tracking_token, /^[a-f0-9]{64}$/);

@@ -32,19 +32,20 @@ export function safeTrackingData(value: unknown): CustomerTrackingData {
 
 export function createTrackingHandler(loadSnapshot: (token: string) => Promise<unknown>) {
   return async (request: Request): Promise<Response> => {
+    const reply = (body: unknown, status = 200) => json(body, status, request);
     const early = preflight(request);
     if (early) return early;
     let input: Record<string, unknown>;
     try { input = await smallJson(request); }
-    catch { return json({ error: 'Unable to read this request.' }, 400); }
-    if (!isTrackingToken(input.token)) return json({ error: 'This tracking link is invalid or no longer active.' }, 404);
+    catch { return reply({ error: 'Unable to read this request.' }, 400); }
+    if (!isTrackingToken(input.token)) return reply({ error: 'This tracking link is invalid or no longer active.' }, 404);
     try {
       const snapshot = await loadSnapshot(input.token);
-      if (!snapshot) return json({ error: 'This tracking link is invalid or no longer active.' }, 404);
-      return json(safeTrackingData(snapshot));
+      if (!snapshot) return reply({ error: 'This tracking link is invalid or no longer active.' }, 404);
+      return reply(safeTrackingData(snapshot));
     } catch {
       // Never log the request body, token, returned row, or database errors.
-      return json({ error: 'Unable to load your request. Please try again.' }, 503);
+      return reply({ error: 'Unable to load your request. Please try again.' }, 503);
     }
   };
 }

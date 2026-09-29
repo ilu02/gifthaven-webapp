@@ -12,7 +12,7 @@ export default function Hero() {
         <div className="button-row"><Link className="button" to="/plan-your-event">Plan Your Event <ArrowIcon /></Link><Link className="text-link" to="/gallery">View Our Work <ArrowIcon /></Link></div>
       </div>
       <div className="hero-visual fade-in reveal-delay">
-        <PortfolioPhoto item={portfolio[0]} className="hero-main" />
+        <PortfolioPhoto item={portfolio[0]} className="hero-main" priority />
         <span className="hero-seal" aria-hidden="true">with<br /><em>love</em><small>GIFT HEAVEN</small></span>
         <PortfolioPhoto item={portfolio[2]} className="hero-small" />
         <p className="hero-note"><span /> Thoughtfully styled, just for you</p>
