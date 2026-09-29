@@ -2,6 +2,14 @@
 # Keep the private schema out of exposed API schemas when configuring Supabase.
 project_id = "gifthaven-webapp"
 
+# Public quotation access is protected by a 256-bit capability token inside
+# each function, not by a Supabase Auth user JWT.
+[functions.get-public-quotation]
+verify_jwt = false
+
+[functions.respond-to-quotation]
+verify_jwt = false
+
 # Public read-only capability endpoint; authorization is the 256-bit token.
 [functions.get-customer-tracking]
 verify_jwt = false
