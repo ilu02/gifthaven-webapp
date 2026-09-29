@@ -33,6 +33,7 @@ This is an operator checklist, not a claim that the hosted project is ready. Use
 ## Frontend and environment
 
 - [ ] Deploy `frontend/` to Vercel. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` (HTTPS origin). Do not set service-role or provider secrets with `VITE_`.
+- [ ] Confirm deployment commit authors use an email verified on the linked GitHub account (the GitHub private `users.noreply.github.com` address is suitable); Vercel may block previews it cannot attribute.
 - [ ] Verify direct refresh of `/admin`, `/track/:token`, and `/quote/:token` works through `frontend/vercel.json` rewrite.
 - [ ] Check mobile and desktop layouts, loading/empty/error states, keyboard focus, and image quality.
 - [ ] Enter business settings at `/admin/settings`; verify phone, WhatsApp, email, address, social links, quote terms, deposit, and payment instructions.
