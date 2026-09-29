@@ -56,6 +56,10 @@ test('database failures and malformed projections do not expose technical errors
 test('tracking HTTP boundary supports CORS but disallows GET/body abuse', async () => {
   const handler = createTrackingHandler(async () => snapshot);
   assert.equal((await handler(new Request('https://example.test', { method: 'OPTIONS' }))).status, 204);
+  const local = await handler(new Request('https://example.test', { method: 'OPTIONS', headers: { Origin: 'http://localhost:5173' } }));
+  assert.equal(local.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173');
+  const foreign = await handler(new Request('https://example.test', { method: 'OPTIONS', headers: { Origin: 'https://untrusted.test' } }));
+  assert.equal(foreign.headers.get('Access-Control-Allow-Origin'), null);
   assert.equal((await handler(new Request('https://example.test'))).status, 405);
   assert.equal((await handler(request({ token, padding: 'a'.repeat(5000) }))).status, 400);
   assert.equal((await handler(new Request('https://example.test', { method: 'POST', body: '{' }))).status, 400);

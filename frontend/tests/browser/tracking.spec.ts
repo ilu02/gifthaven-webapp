@@ -26,7 +26,7 @@ async function mockBackend(page: Page, initialStatus = 'REVIEWING', profileRole 
   const state = { token, status: initialStatus, updates: [
     { id: '00000000-0000-4000-8000-000000000002', enquiry_id: id, message: 'We are reviewing the venue details. Please let us know if anything changes.', update_type: 'INFORMATION_REQUIRED', created_at: timestamp, created_by: id, visible_to_customer: true },
     { id: '00000000-0000-4000-8000-000000000003', enquiry_id: id, message: 'Thank you for your request. We look forward to helping you celebrate.', update_type: 'GENERAL', created_at: '2099-09-26T09:00:00Z', created_by: id, visible_to_customer: true },
-  ] as Update[], submits: 0, emailCalls: 0 };
+  ] as Update[], submits: 0, emailCalls: 0, settings: { id, business_name: 'GiftHeaven', tagline: '', phone: '', whatsapp: '', email: '', address: '', instagram_url: '', tiktok_url: '', facebook_url: '', default_currency: 'ZMW', quotation_terms: '', payment_instructions: '', default_deposit_type: 'NONE', default_deposit_value: 0, updated_at: timestamp } };
   await page.route('http://127.0.0.1:54325/**', async route => {
     const req = route.request(); const url = new URL(req.url()); const path = url.pathname;
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
@@ -45,6 +45,10 @@ async function mockBackend(page: Page, initialStatus = 'REVIEWING', profileRole 
     if (path.endsWith('/rpc/regenerate_tracking_token')) { state.token = rotated; return respond({ tracking_token: rotated, tracking_token_created_at: timestamp }); }
     if (path.endsWith('/rpc/submit_enquiry')) { state.submits++; return respond({ enquiry_id: id, upload_token: id, reference: enquiry.reference, tracking_token: state.token }); }
     if (path.endsWith('/profiles')) return respond({ id, role: profileRole, full_name: 'Test Admin', created_at: timestamp, updated_at: timestamp });
+    if (path.endsWith('/business_settings')) {
+      if (req.method() === 'PATCH') state.settings = { ...state.settings, ...req.postDataJSON() };
+      return respond(state.settings);
+    }
     if (path.endsWith('/enquiries')) {
       if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...headers, 'content-range': '0-0/1' }, body: '' });
       const row = { ...enquiry, tracking_token: state.token };
@@ -130,7 +134,7 @@ test('admin updates, link rotation, navigation, route regression and logout', as
   test.setTimeout(60_000);
   const state = await mockBackend(page); await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await login(page);
-  for (const route of ['/admin', '/admin/account', '/admin/enquiries', '/admin/quotations', '/admin/events', '/admin/services', '/admin/gallery', '/admin/reviews']) {
+  for (const route of ['/admin', '/admin/account', '/admin/settings', '/admin/enquiries', '/admin/quotations', '/admin/events', '/admin/services', '/admin/gallery', '/admin/reviews']) {
     await page.goto(route); await expect(page.locator('h1')).toBeVisible();
     await expect(page.getByRole('link', { name: /Open Website/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Open Website/ })).toHaveAttribute('target', '_blank');
@@ -186,6 +190,20 @@ test('admin updates, link rotation, navigation, route regression and logout', as
   await expect(page).toHaveURL(/\/admin\/login$/);
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Open account menu' })).toHaveCount(0);
+});
+
+test('admin can edit business settings on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const state = await mockBackend(page); await login(page);
+  await page.goto('/admin/settings');
+  await expect(page.getByRole('heading', { name: 'Business settings' })).toBeVisible();
+  await page.getByLabel('Phone', { exact: true }).fill('+260971234567');
+  await page.getByLabel('Tagline').fill('Thoughtful celebrations');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Settings saved.')).toBeVisible();
+  expect(state.settings.phone).toBe('+260971234567');
+  expect(state.settings.tagline).toBe('Thoughtful celebrations');
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 360);
 });
 
 test('admin account menu stays usable on mobile and closes after outside click', async ({ page }) => {

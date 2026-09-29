@@ -7,10 +7,13 @@ import CallToAction from '../../components/CallToAction';
 import { PortfolioPhoto } from '../../components/PortfolioPhoto';
 import { ArrowIcon, InstagramIcon } from '../../components/Icons';
 import { portfolio, site } from '../../data/site';
+import { useBusinessSettings } from '../../context/BusinessSettingsContext';
 import { useActiveServices } from '../../hooks/useActiveServices';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
 export default function Home() {
+  const { settings } = useBusinessSettings();
+  const instagram = settings.instagram_url || site.instagram;
   const { services, loading, error } = useActiveServices(isSupabaseConfigured);
   return <>
     <Hero />
@@ -19,7 +22,7 @@ export default function Home() {
     <section className="portfolio-section"><div className="wrap"><div className="section-title"><div><p className="eyebrow">A glimpse of our world</p><h2>Moments we’ve <em>styled.</em></h2></div><Link className="text-link" to="/gallery">Explore our work <ArrowIcon /></Link></div><div className="portfolio-grid">{[portfolio[0], portfolio[1], portfolio[2]].map(item => <GalleryCard key={item.id} item={item} />)}</div></div></section>
     <section className="how-section"><div className="wrap"><p className="eyebrow how-heading">From your idea to your favourite memory</p><div className="steps-strip"><article className="process-step"><span className="process-number">01</span><div><h3>Share your vision</h3><p>Tell us what you’re celebrating and the beautiful details you have in mind.</p></div></article><article className="process-step"><span className="process-number">02</span><div><h3>Make it personal</h3><p>We’ll discuss the look, the little touches and a quotation made for your event.</p></div></article><article className="process-step"><span className="process-number">03</span><div><h3>Enjoy your moment</h3><p>Once the details are agreed, let the celebration and the memory-making begin.</p></div></article></div></div></section>
     <section className="reviews-section wrap"><div className="review-art"><PortfolioPhoto item={portfolio[3]} /><PortfolioPhoto item={portfolio[5]} /></div><ReviewCard /></section>
-    <section className="instagram-section"><div className="wrap"><div className="instagram-title"><h2>A little inspiration, <em>every day.</em></h2><a className="text-link" href={site.instagram} target="_blank" rel="noreferrer"><InstagramIcon />{site.instagramHandle} <ArrowIcon /></a></div><div className="instagram-grid">{portfolio.slice(0, 6).map(item => <a key={item.id} href={site.instagram} target="_blank" rel="noreferrer" className="photo-hover" aria-label={`See ${item.category.toLowerCase()} on Instagram`}><PortfolioPhoto item={item} /></a>)}</div></div></section>
+    <section className="instagram-section"><div className="wrap"><div className="instagram-title"><h2>A little inspiration, <em>every day.</em></h2><a className="text-link" href={instagram} target="_blank" rel="noreferrer"><InstagramIcon />{settings.instagram_url ? 'Instagram' : site.instagramHandle} <ArrowIcon /></a></div><div className="instagram-grid">{portfolio.slice(0, 6).map(item => <a key={item.id} href={instagram} target="_blank" rel="noreferrer" className="photo-hover" aria-label={`See ${item.category.toLowerCase()} on Instagram`}><PortfolioPhoto item={item} /></a>)}</div></div></section>
     <CallToAction />
   </>;
 }

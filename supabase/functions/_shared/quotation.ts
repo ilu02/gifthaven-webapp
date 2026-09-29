@@ -3,8 +3,10 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const configuredOrigin = Deno.env.get('PUBLIC_SITE_ORIGIN');
 export function corsHeaders(request: Request): HeadersInit {
   const origin = request.headers.get('origin');
+  const allowed = new Set(['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5184']);
+  if (configuredOrigin) { try { allowed.add(new URL(configuredOrigin).origin); } catch { /* invalid configuration denies the origin */ } }
   return {
-    'Access-Control-Allow-Origin': configuredOrigin && origin === configuredOrigin ? configuredOrigin : configuredOrigin ? 'null' : '*',
+    ...(origin && allowed.has(origin) ? { 'Access-Control-Allow-Origin': origin } : {}),
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'content-type, apikey, authorization, x-client-info',
     'Vary': 'Origin',

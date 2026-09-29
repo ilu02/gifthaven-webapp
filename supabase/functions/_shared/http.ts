@@ -1,5 +1,4 @@
 export const responseHeaders = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Content-Type': 'application/json',
@@ -8,8 +7,17 @@ export const responseHeaders = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-export function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: responseHeaders });
+function headers(request: Request): HeadersInit {
+  const origin = request.headers.get('Origin');
+  const runtime = globalThis as typeof globalThis & { Deno?: { env: { get(name: string): string | undefined } } };
+  const configured = runtime.Deno?.env.get('PUBLIC_SITE_ORIGIN') || runtime.Deno?.env.get('PUBLIC_SITE_URL') || '';
+  const allowed = new Set(['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5184']);
+  if (configured) { try { allowed.add(new URL(configured).origin); } catch { /* invalid configuration denies the origin */ } }
+  return { ...responseHeaders, ...(origin && allowed.has(origin) ? { 'Access-Control-Allow-Origin': origin } : {}), Vary: 'Origin' };
+}
+
+export function json(body: unknown, status = 200, request?: Request): Response {
+  return new Response(JSON.stringify(body), { status, headers: request ? headers(request) : responseHeaders });
 }
 
 export async function smallJson(request: Request): Promise<Record<string, unknown>> {
@@ -36,7 +44,7 @@ export async function smallJson(request: Request): Promise<Record<string, unknow
 }
 
 export function preflight(request: Request): Response | null {
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: responseHeaders });
-  if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: headers(request) });
+  if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405, request);
   return null;
 }

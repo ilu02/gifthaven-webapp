@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PREVIEW_SERVICES } from '../../config/eventOptions';
 import { site } from '../../data/site';
+import { useBusinessSettings } from '../../context/BusinessSettingsContext';
 import { useActiveServices } from '../../hooks/useActiveServices';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { createEnquiry, PartialEnquiryError } from '../../services/enquiryService';
@@ -24,6 +25,8 @@ const steps = [
 ] as const;
 
 export default function EventForm() {
+  const { settings } = useBusinessSettings();
+  const instagram = settings.instagram_url || site.instagram;
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<EnquiryFormData>(emptyEnquiryFormData);
   const [files, setFiles] = useState<File[]>([]);
@@ -89,7 +92,7 @@ export default function EventForm() {
   if (submitted) {
     const { reference, trackingToken } = submitted.enquiry;
     const link = trackingToken ? trackingUrl(trackingToken) : null;
-    const whatsapp = whatsappUrl(site.whatsappNumber, `Hello GiftHeaven, my event request has been received.${reference ? ` My reference is ${reference}.` : ''}${link ? `\n\n${link}` : ''}`);
+    const whatsapp = whatsappUrl(settings.whatsapp || site.whatsappNumber, `Hello GiftHeaven, my event request has been received.${reference ? ` My reference is ${reference}.` : ''}${link ? `\n\n${link}` : ''}`);
     async function copyTrackingLink() {
       if (!link) return;
       try { await navigator.clipboard.writeText(link); setCopyFeedback('Tracking link copied.'); }
@@ -103,7 +106,7 @@ export default function EventForm() {
       {submitted.failedImages > 0 && <p className="event-warning">{submitted.failedImages} inspiration {submitted.failedImages === 1 ? 'image could' : 'images could'} not be uploaded or attached. Your event details were received; please send the missing image{submitted.failedImages === 1 ? '' : 's'} when GiftHeaven contacts you.</p>}
       {link ? <><p className="tracking-save">Save Your Tracking Link</p><div className="button-row tracking-save-actions"><Link className="button" to={`/track/${trackingToken}`}>Track Your Request</Link><button className="button outline" type="button" onClick={() => void copyTrackingLink()}>Copy Tracking Link</button></div><p className="copy-feedback" role="status">{copyFeedback}</p><p className="event-privacy">Keep this link safe. Anyone with it can view your request.</p></> : <p className="event-warning">Your request was received. Online tracking is not available for this submission yet. Please contact GiftHeaven for updates; you do not need to submit again.</p>}
       <div className="button-row tracking-save-actions">
-        {whatsapp ? <a className="text-link" href={whatsapp} target="_blank" rel="noreferrer">Continue on WhatsApp</a> : <a className="text-link" href={site.instagram} target="_blank" rel="noreferrer">Continue on Instagram</a>}
+        {whatsapp ? <a className="text-link" href={whatsapp} target="_blank" rel="noreferrer">Continue on WhatsApp</a> : <a className="text-link" href={instagram} target="_blank" rel="noreferrer">Continue on Instagram</a>}
         <Link className="text-link" to="/gallery">Explore our work</Link>
       </div>
     </section>;
@@ -114,7 +117,7 @@ export default function EventForm() {
     <ol className="event-progress" aria-label="Event request progress">{steps.map((item, index) => <li key={item.label} className={index <= step ? 'reached' : ''} aria-current={index === step ? 'step' : undefined}><span>{index + 1}</span><small>{item.label}</small></li>)}</ol>
     <form onSubmit={handleSubmit} noValidate>
       <header className="event-form-heading"><h2 id="event-form-title" ref={heading} tabIndex={-1}>{steps[step].title}</h2><p>{steps[step].description}</p></header>
-      {!isSupabaseConfigured && <p className="event-notice" role="status">The online enquiry service is being connected. You can explore the form, but requests cannot be sent yet. For now, contact us on <a href={site.instagram} target="_blank" rel="noreferrer">Instagram</a>.</p>}
+      {!isSupabaseConfigured && <p className="event-notice" role="status">The online enquiry service is being connected. You can explore the form, but requests cannot be sent yet. For now, contact us on <a href={instagram} target="_blank" rel="noreferrer">Instagram</a>.</p>}
       <div className="event-form-body"><StepContent step={step} form={form} files={files} services={services} servicesLoading={isSupabaseConfigured && servicesLoading} servicesError={isSupabaseConfigured ? servicesError : null} onFormChange={updateForm} onFilesChange={(next) => { setFiles(next); setError(null); }} onError={setError} onEdit={moveTo} /></div>
       {error && <p className="event-error" role="alert">{error}</p>}
       <div className="event-form-actions">
