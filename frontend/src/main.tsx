@@ -7,5 +7,6 @@ import './styles/global.css';
 import './styles/admin.css';
 import './styles/quotation.css';
 import './styles/tracking.css';
+import './styles/account-menu.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter></React.StrictMode>);
