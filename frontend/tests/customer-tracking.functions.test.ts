@@ -146,3 +146,13 @@ test('email links require an operator-configured HTTPS site origin', () => {
   for (const invalid of [undefined, '', 'http://example.test', 'https://user:pass@example.test', 'https://example.test/path', 'https://example.test?track=evil']) assert.equal(publicSiteOrigin(invalid), null);
   assert.equal(publicSiteOrigin('https://example.test/'), 'https://example.test');
 });
+
+test('published quotation projection is allowlisted and links only to quote routes', () => {
+  const quotation = { number: 'GH-Q-2099-000001', status: 'SENT', path: `/quote/${token}`, created_by: 'PRIVATE_ADMIN' };
+  const result = safeTrackingData({ ...snapshot, status: 'QUOTED', quotation });
+  assert.equal(result.status.label, 'Quotation Ready');
+  assert.deepEqual(result.quotation, { number: quotation.number, status: 'SENT', path: quotation.path, label: 'Quotation Ready' });
+  assert.throws(() => safeTrackingData({ ...snapshot, quotation: { ...quotation, status: 'DRAFT' } }));
+  assert.throws(() => safeTrackingData({ ...snapshot, quotation: { ...quotation, path: 'https://evil.test' } }));
+  assert.equal(safeTrackingData({ ...snapshot, status: 'CONFIRMED', quotation: { ...quotation, status: 'ACCEPTED' } }).status.label, 'Event Confirmed');
+});

@@ -1,4 +1,4 @@
-import { customerStatus, isTrackingToken, trackingTimeline } from '../_shared/tracking.ts';
+import { customerStatus, isTrackingToken, trackingTimeline, quotationLabel } from '../_shared/tracking.ts';
 import type { CustomerTrackingData, CustomerVisibleUpdate } from '../_shared/tracking.ts';
 import { json, preflight, smallJson } from '../_shared/http.ts';
 
@@ -14,7 +14,24 @@ function string(value: unknown): string {
 
 export function safeTrackingData(value: unknown): CustomerTrackingData {
   const row = object(value);
-  const status = customerStatus(string(row.status));
+  let status = customerStatus(string(row.status));
+  let quotation: CustomerTrackingData['quotation'] = null;
+  if (row.quotation != null) {
+    const quote = object(row.quotation);
+    const quoteStatus = string(quote.status);
+    if (!['SENT', 'VIEWED', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'CANCELLED'].includes(quoteStatus)) throw new Error('Invalid quotation status');
+    const path = string(quote.path);
+    if (!/^\/quote\/[0-9a-f]{64}$/.test(path)) throw new Error('Invalid quotation link');
+    quotation = { number: string(quote.number), status: quoteStatus, label: quotationLabel(quoteStatus), path };
+    // Terminal enquiry states remain authoritative. Do not infer milestones.
+    if (!['CONFIRMED', 'COMPLETED', 'CANCELLED'].includes(string(row.status))) {
+      const code = quoteStatus === 'SENT' || quoteStatus === 'VIEWED' ? 'QUOTATION_READY'
+        : quoteStatus === 'ACCEPTED' ? 'QUOTATION_ACCEPTED'
+        : quoteStatus === 'DECLINED' ? 'QUOTATION_DECLINED'
+        : quoteStatus === 'EXPIRED' ? 'QUOTATION_EXPIRED' : 'CANCELLED';
+      status = { code, label: quotation.label, description: 'You can view your quotation details below.' };
+    }
+  }
   if (!Array.isArray(row.updates)) throw new Error('Invalid snapshot');
   const updates: CustomerVisibleUpdate[] = row.updates.map(value => {
     const update = object(value);
@@ -26,7 +43,7 @@ export function safeTrackingData(value: unknown): CustomerTrackingData {
     eventDate: string(row.eventDate), eventTime: row.eventTime === null ? null : string(row.eventTime),
     location: string(row.location), guestCount: row.guestCount as number | null,
     status, timeline: trackingTimeline(status), updates,
-    quotation: null, payment: null, receipts: [],
+    quotation, payment: null, receipts: [],
   };
 }
 

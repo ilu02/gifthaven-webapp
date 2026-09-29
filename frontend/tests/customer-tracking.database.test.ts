@@ -38,6 +38,8 @@ test('tracking migration, capability isolation and role permissions', async t =>
   await db.exec(tokenFix);
   const settingsMigration = await readFile(new URL('../../supabase/migrations/20260929000000_business_settings.sql', import.meta.url), 'utf8');
   await db.exec(settingsMigration);
+  await db.exec(await readFile(new URL('../../supabase/migrations/20260929185822_tracking_quotation_summary.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/20260929221142_tracking_expiry_date.sql', import.meta.url), 'utf8'));
   const admin = '00000000-0000-4000-8000-000000000001';
   const nonadmin = '00000000-0000-4000-8000-000000000002';
   await db.query('insert into auth.users(id) values ($1), ($2)', [admin, nonadmin]);
@@ -109,12 +111,28 @@ test('tracking migration, capability isolation and role permissions', async t =>
       const payload = { items: [{ description: 'Dinner setup', quantity: 2, unit_price: 250 }], discount_amount: 0, tax_amount: 0, customer_note: 'For your celebration', terms: 'Approved terms', valid_until: '2099-12-31' };
       const [saved] = await query<{total: number}>('select q.total from public.save_quotation_draft($1,$2::jsonb) q', [draft.id, JSON.stringify(payload)]);
       assert.equal(Number(saved.total), 500);
+      await role('service_role');
+      const [draftTracking] = await query<{result: {quotation: unknown}}>('select public.customer_tracking_snapshot($1) result', [first.tracking_token]);
+      assert.equal(draftTracking.result.quotation, null);
+      await role('authenticated', admin);
       const [sent] = await query<{public_token: string;status: string}>('select q.public_token,q.status from public.send_quotation($1) q', [draft.id]);
       assert.match(sent.public_token, /^[a-f0-9]{64}$/);
       assert.equal(sent.status, 'SENT');
       await role('service_role');
       const [publicQuote] = await query<{result: Record<string,unknown>}>('select public.get_public_quotation($1) result', [sent.public_token]);
       assert.equal(publicQuote.result.status, 'VIEWED');
+      const [trackingQuote] = await query<{result: {quotation: {status:string;path:string}}}>('select public.customer_tracking_snapshot($1) result', [first.tracking_token]);
+      assert.equal(trackingQuote.result.quotation.status, 'VIEWED');
+      assert.equal(trackingQuote.result.quotation.path, '/quote/' + sent.public_token);
+      // A validity date is inclusive; midnight must not expire today's quote.
+      await role('authenticated', admin);
+      const [todayDraft] = await query<{id:string}>("insert into public.quotations(enquiry_id,valid_until) values ($1,current_date) returning id", [(await query<{id:string}>("select id from public.enquiries where customer_name='Existing Test'"))[0].id]);
+      await db.query("insert into public.quotation_items(quotation_id,description,quantity,unit_price) values ($1,'Today',1,10)", [todayDraft.id]);
+      await db.query('select public.send_quotation($1)', [todayDraft.id]);
+      await role('service_role');
+      const [todayTracking] = await query<{result:{quotation:{status:string}}}>('select public.customer_tracking_snapshot($1) result', [(await query<{tracking_token:string}>("select tracking_token from public.enquiries where customer_name='Existing Test'"))[0].tracking_token]);
+      assert.equal(todayTracking.result.quotation.status, 'SENT');
+
       const serialized = JSON.stringify(publicQuote.result);
       for (const secret of ['INTERNAL SECRET', 'PRIVATE NOTE', first.tracking_token, sent.public_token, admin]) assert.ok(!serialized.includes(secret));
       const [accepted] = await query<{result: {status:string}}>("select public.respond_public_quotation($1,'ACCEPT') result", [sent.public_token]);
@@ -139,7 +157,7 @@ test('tracking migration, capability isolation and role permissions', async t =>
       await role('service_role');
       const [row] = await query<{ result: Record<string, unknown> }>('select public.customer_tracking_snapshot($1) result', [first.tracking_token]);
       assert.equal(row.result.reference, first.reference);
-      assert.deepEqual(Object.keys(row.result).sort(), ['eventDate','eventTime','eventType','guestCount','location','reference','status','updates'].sort());
+      assert.deepEqual(Object.keys(row.result).sort(), ['eventDate','eventTime','eventType','guestCount','location','quotation','reference','status','updates'].sort());
       const serialized = JSON.stringify(row.result);
       for (const privateValue of ['PRIVATE', 'SECRET', 'OTHER CUSTOMER', 'customer@example.test', '000000000', first.tracking_token, first.upload_token, admin]) assert.ok(!serialized.includes(privateValue));
       const updates = row.result.updates as { id: string; message: string }[];
