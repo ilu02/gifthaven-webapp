@@ -2,6 +2,32 @@
 
 This is an operator checklist, not a claim that the hosted project is ready. Use a staging Supabase project and test data before changing the live project.
 
+## Verified status, 1 October 2026
+
+Statuses apply only to the stated environment. An unchecked item below is not a pass.
+
+| Area | Status | Evidence / remaining action |
+| --- | --- | --- |
+| Local TypeScript, 28 automated tests, production build | PASS | Rerun during Phase 6.2. Existing bundle-size warnings remain. |
+| Lint | NOT CONFIGURED | No lint script exists. |
+| Candidate CI at `e2ebd18` | PASS | Frontend checks/check, Vercel, Vercel Preview Comments successful for that exact SHA; recheck every new commit. |
+| Staging schema/functions | PASS | Ten tracked migrations; four ACTIVE functions. |
+| Staging RLS/storage configuration | PASS | 14/14 application tables have RLS; inspiration private; gallery public intentionally. |
+| Staging API authorization/isolation | PASS | Phase 6.1 live synthetic-user tests; see STAGING_ACCEPTANCE.md. This does not substitute for hosted UI tests. |
+| Hosted staging sign-off | BLOCKED | In-app browser control times out; homepage was observed but complete route/flow tests remain. |
+| Vercel configuration inspection | BLOCKED | Connector has no accessible teams and lacks `giftheaven` scope. Reconnect with the correct account/team. |
+| Leaked-password protection | BLOCKED | Free plan; feature requires Pro. Upgrade or obtain explicit documented release-risk acceptance. No upgrade purchased. |
+| Email | NOT CONFIGURED | Requires provider/verified sender; keep configuration-required UI and truthful errors. |
+| Payments and receipts | NOT APPLICABLE | Not implemented and excluded from release claims. |
+| WhatsApp UI/open verification | BLOCKED | Requires hosted browser access; no delivery claimed. |
+| Merge and post-merge staging | BLOCKED | PR #8 remains open until hosted critical gates pass. Deploy/test merged develop separately. |
+| Production config, migrations, functions, domain, admin | BLOCKED | Review/apply only after post-merge staging passes. Production untouched. |
+| Production deployment/smoke/security | BLOCKED | No approved deployment or production URL established by this workflow. |
+| Monitoring | NOT CONFIGURED | Provider and alert destination still required. |
+| Backups, restore rehearsal, abuse controls, real content | BLOCKED | Operational readiness must be verified before broad launch; no schedule or protection claimed. |
+
+See [HOSTED_STAGING_SIGNOFF.md](HOSTED_STAGING_SIGNOFF.md) for access recovery and [README.md](README.md#rollback) for rollback limitations.
+
 ## Before deployment
 
 - [ ] Confirm `develop` includes the intended features and review the production-readiness PR.
