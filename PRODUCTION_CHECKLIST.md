@@ -2,7 +2,7 @@
 
 This is an operator checklist, not a claim that the hosted project is ready. Use a staging Supabase project and test data before changing the live project.
 
-## Verified status, 1 October 2026
+## Verified status, 2 October 2026
 
 Statuses apply only to the stated environment. An unchecked item below is not a pass.
 
@@ -10,11 +10,11 @@ Statuses apply only to the stated environment. An unchecked item below is not a 
 | --- | --- | --- |
 | Local TypeScript, 28 automated tests, production build | PASS | Rerun during Phase 6.2. Existing bundle-size warnings remain. |
 | Lint | NOT CONFIGURED | No lint script exists. |
-| Candidate CI at `e2ebd18` | PASS | Frontend checks/check, Vercel, Vercel Preview Comments successful for that exact SHA; recheck every new commit. |
+| Candidate CI at `9548cb9` | PASS | Frontend checks/check, Vercel, Vercel Preview Comments successful for that exact SHA; recheck every new commit. |
 | Staging schema/functions | PASS | Ten tracked migrations; four ACTIVE functions. |
 | Staging RLS/storage configuration | PASS | 14/14 application tables have RLS; inspiration private; gallery public intentionally. |
 | Staging API authorization/isolation | PASS | Phase 6.1 live synthetic-user tests; see STAGING_ACCEPTANCE.md. This does not substitute for hosted UI tests. |
-| Hosted staging sign-off | BLOCKED | In-app browser control times out; homepage was observed but complete route/flow tests remain. |
+| Hosted staging sign-off | BLOCKED | Chrome verified admin login/routes, non-admin denial and staging Supabase target. Enquiry wizard reached review, but browser file permission/connection reset before submission; quotation/tracking and responsive tests remain. |
 | Vercel configuration inspection | BLOCKED | Connector has no accessible teams and lacks `giftheaven` scope. Reconnect with the correct account/team. |
 | Leaked-password protection | BLOCKED | Free plan; feature requires Pro. Upgrade or obtain explicit documented release-risk acceptance. No upgrade purchased. |
 | Email | NOT CONFIGURED | Requires provider/verified sender; keep configuration-required UI and truthful errors. |
