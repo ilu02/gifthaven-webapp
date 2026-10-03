@@ -9,7 +9,7 @@ const rotated = '2'.repeat(64);
 const id = '00000000-0000-4000-8000-000000000001';
 const timestamp = '2099-09-27T10:00:00Z';
 const enquiry = {
-  id, customer_name: 'Test Customer', email: 'customer@example.test', phone: '000000000', whatsapp: '0970000000',
+  id, customer_id: id, operational_status: 'NOT_STARTED', completed_at: null, customer_name: 'Test Customer', email: 'customer@example.test', phone: '000000000', whatsapp: '0970000000',
   event_type: 'Dinner', custom_event_type: null, event_date: '2099-10-24', event_time: '18:00:00',
   location: 'Test garden, Lusaka', venue_name: null, venue_type: 'Outdoor', guest_count: 20,
   budget: 'K2,500 - K5,000', style: 'Elegant', custom_style: null, colours: 'Cream and rose',
@@ -66,6 +66,7 @@ async function mockBackend(page: Page, initialStatus = 'REVIEWING', profileRole 
       return respond(state.updates);
     }
     if (path.endsWith('/quotations')) return respond(url.searchParams.has('enquiry_id') || url.searchParams.has('id') ? null : []);
+    if (['/event_tasks','/event_task_summaries','/event_requirements','/event_suppliers','/checklist_templates','/suppliers'].some(suffix => path.endsWith(suffix))) return respond([]);
     if (path.endsWith('/enquiry_notes')) return respond([]);
     if (['/gallery_images', '/reviews', '/inspiration_images'].some(suffix => path.endsWith(suffix))) return respond([]);
     return respond({ error: `Unexpected test endpoint ${path}` }, 501);
@@ -234,8 +235,11 @@ test('non-admin account cannot see switcher or enter admin routes', async ({ pag
   await expect(page.getByText('This account does not have administrator access.')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Open account menu' })).toHaveCount(0);
-  await page.goto('/admin/account');
-  await expect(page).toHaveURL(/\/admin\/login$/);
+  for (const path of ['/admin/account','/admin/customers',`/admin/customers/${id}`,'/admin/tasks','/admin/suppliers',`/admin/events/${id}`]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(page.getByRole('navigation', { name: 'Admin navigation' })).toHaveCount(0);
+  }
 });
 
 test('public routes and enquiry submission retain working flow with tracking success', async ({ page }) => {

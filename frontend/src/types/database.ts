@@ -1,3 +1,4 @@
+import type { OperationalEventStatus } from './operations';
 export type EnquiryStatus = 'NEW' | 'REVIEWING' | 'QUOTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
 
 export interface Service {
@@ -14,6 +15,9 @@ export interface Service {
 
 export interface Enquiry {
   id: string;
+  customer_id: string | null;
+  operational_status: OperationalEventStatus;
+  completed_at: string | null;
   customer_name: string;
   email: string | null;
   phone: string;

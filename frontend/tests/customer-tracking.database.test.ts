@@ -40,6 +40,7 @@ test('tracking migration, capability isolation and role permissions', async t =>
   await db.exec(settingsMigration);
   await db.exec(await readFile(new URL('../../supabase/migrations/20260929185822_tracking_quotation_summary.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/20260929221142_tracking_expiry_date.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/20261003180950_event_operations_crm.sql', import.meta.url), 'utf8'));
   const admin = '00000000-0000-4000-8000-000000000001';
   const nonadmin = '00000000-0000-4000-8000-000000000002';
   await db.query('insert into auth.users(id) values ($1), ($2)', [admin, nonadmin]);

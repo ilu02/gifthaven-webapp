@@ -506,3 +506,107 @@ To use an installed Chrome instead of downloading Chromium, set `PLAYWRIGHT_CHRO
 ```sh
 deno check supabase/functions/get-customer-tracking/index.ts supabase/functions/send-customer-update/index.ts
 ```
+
+## Phase 7: Event operations and CRM
+
+Phase 7 is implemented on `feature/event-operations-crm`. Apply the additive migration
+`20261003180950_event_operations_crm.sql` to a test environment before deploying this
+frontend. This change does **not** deploy or migrate a hosted environment automatically.
+Back up the database and review the backfilled customer links before production rollout.
+
+### Admin routes and workflows
+
+- `/admin/customers`: search names, phone, WhatsApp and email, with recent activity,
+  enquiry counts, confirmed/completed event counts and a repeat-customer indicator.
+- `/admin/customers/:id`: original enquiry history, quotation milestones, recorded event
+  completions, contact actions and private editable CRM notes.
+- `/admin/events`: upcoming, in-progress, completed and cancelled event lists. Past
+  uncompleted confirmed events remain visible under In Progress.
+- `/admin/events/:id`: reuses enquiry details, quotation, private inspiration images,
+  enquiry notes and customer updates. Adds preparation tasks, requirements, suppliers
+  and an internal readiness summary. `/admin/enquiries/:id` offers the same preparation
+  tools once the enquiry is confirmed, completed or cancelled.
+- `/admin/tasks`: paginated tasks across events with assignee, My Tasks, status, priority,
+  due-on-or-before and overdue filters. Open the event to edit its checklist.
+- `/admin/suppliers`: create/edit supplier contacts and flexible categories; deactivate
+  suppliers instead of deleting their history.
+
+The dashboard shows tasks due within seven days, an overdue-task count/link, and upcoming
+confirmed events with operational status and checklist progress. The list remains the
+primary planning interface; no separate calendar or staff scheduling system was added.
+
+### Customer linking and history
+
+`customers` stores CRM contacts; enquiries retain every original submitted contact field.
+A database trigger links new enquiries and an ordered migration backfills existing ones.
+Matching uses case-insensitive trimmed email and normalized phone digits (Zambian local
+`0xxxxxxxxx` converts to `260xxxxxxxxx`). Names are never a match key. Only one candidate
+with compatible contact fields is reused. Conflicting or ambiguous matches create a
+separate customer. Existing CRM contacts are not overwritten by a public submission.
+Phone/email possession is not verified; linking is organizational metadata, never an
+access credential. There is no automatic customer-merge tool.
+
+The backfill preserves enquiry timestamps. Historical completed events without a known
+completion timestamp are listed as completed without inventing a dated timeline entry.
+New completion transitions record `completed_at`. CRM notes live in `customer_notes`;
+event notes continue using `enquiry_notes`; customer-visible messages remain in
+`customer_updates`. History derives from existing enquiry/quotation milestones rather
+than copying sensitive audit logs.
+
+### Preparation and assignments
+
+Operational events remain enquiries. `operational_status` is internal:
+`NOT_STARTED`, `PLANNING`, `IN_PROGRESS`, `READY`, `COMPLETED`.
+It does not replace the customer-facing enquiry status.
+
+Tasks support `TODO`, `IN_PROGRESS`, `BLOCKED`, `DONE`; explicit priorities
+`LOW`, `NORMAL`, `HIGH`, `URGENT`; optional assignments to existing admin profiles;
+optional deadlines; descriptions and CRUD. Overdue means unfinished with a deadline
+before today's date in Africa/Lusaka. Completing a task records a stable timestamp;
+reopening clears it. Removal of a profile preserves tasks/notes and clears references.
+No new user system or staff permissions were introduced.
+
+Reusable checklist templates contain up to 50 titles. Templates can be created/edited
+inside an event, then applied transactionally to any confirmed event. Reapplying skips
+existing case-insensitive trimmed titles. Renamed or removed tasks may be added again.
+Task deadlines and assignments are set per event, not inherited from templates.
+
+Requirements track category, description, positive quantity, internal notes and
+`NEEDED`, `ORDERED`, `AVAILABLE`, `READY`, `USED`. Event suppliers track purpose,
+quoted/actual internal costs, notes and `PLANNED`, `CONTACTED`, `CONFIRMED`, `COMPLETED`,
+`CANCELLED`. Costs use the business's existing currency convention; these are internal
+estimates, not payments, receipts or customer quotation items.
+
+Readiness is manually selected. The readiness card shows task counts and supplier /
+requirement counts, not an invented readiness percentage. Completing an event asks for
+confirmation and warns about incomplete tasks. It synchronizes operational completion
+without silently completing outstanding tasks. Reopening a completed event returns
+operations to Planning. Cancellation retains preparation history.
+
+### Security and deployment verification
+
+All seven new tables (`customers`, `customer_notes`, `event_tasks`, `suppliers`,
+`event_suppliers`, `event_requirements`, `checklist_templates`) enable RLS. Anonymous
+privileges are revoked. Authenticated CRUD policies require `private.is_admin()`, which
+checks `profiles.role = 'admin'`. Summary views use `security_invoker=true` so they obey
+the same policies. Checklist application explicitly checks the admin role and executes
+under the caller's RLS scope. The private CRM insert trigger is not callable by clients.
+
+Customer tracking and quotation projections remain explicit allowlists. CRM notes,
+customer links, assignments, operational statuses, requirements and supplier costs
+are never added to public responses. Existing admin route protection is unchanged.
+
+Run from `frontend`: `npm run typecheck`, `npm test`, `npm run test:browser`,
+`npm run build`. Database tests use PostgreSQL/PGlite with the tracked migrations and
+synthetic fixtures. Browser tests intercept backend requests, so they verify local UI
+behavior and responsiveness, **not** hosted authorization. They require Playwright
+Chromium or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` pointing to a local Chrome executable.
+No lint script is configured.
+
+Before releasing, apply the migration to staging, inspect customer matching on staging
+fixtures, and rerun authenticated/anonymous/non-admin checks against Supabase itself.
+Verify PostgREST exposes the two new invoker views and checklist RPC. Then run the hosted
+CRM/task/supplier flows, inspiration access, quotation acceptance and tracking regression.
+No new Edge Function deployment is needed. Do not drop CRM tables as a casual rollback;
+retain operational records and restore a tested backup only with a deliberate recovery
+plan. Payments/receipts remain outside this phase; email still requires provider setup.
