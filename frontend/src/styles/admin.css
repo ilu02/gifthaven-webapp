@@ -18,3 +18,28 @@
 .admin-settings-grid textarea { min-height: 120px; resize: vertical; }
 .admin-settings-grid :is(input, select, textarea):focus-visible { outline: 2px solid #7f4b2f; outline-offset: 2px; }
 .error-actions { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+
+/* Event operations: cards keep private operational detail readable on narrow screens. */
+.ops-cards { display:grid; gap:1rem; margin:1rem 0; }
+.ops-directory { grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+.ops-card { border:1px solid var(--admin-border,#ddd4cc); border-radius:8px; padding:1.2rem; min-width:0; overflow-wrap:anywhere; }
+.ops-card h2,.ops-card h3,.ops-card h4 { margin:0 0 .5rem; font-size:1.15rem; }
+.ops-card p { margin:.5rem 0; }
+.ops-fields,.ops-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:1rem; }
+.ops-form { padding:1rem; border:1px solid #cbbeb4; border-radius:8px; margin:1rem 0; }
+.ops-form input,.ops-form select,.ops-form textarea,.ops-fields input,.ops-fields select { min-width:0; width:100%; }
+.ops-check { display:flex; gap:.7rem; align-items:center; min-height:44px; margin:1rem 0; }
+.ops-check input { width:20px; height:20px; }
+.ops-template { margin-top:1rem; }
+.ops-template summary { cursor:pointer; padding:.8rem 0; }
+.ops-preserve { white-space:pre-wrap; }
+.ops-timeline { padding-left:1.2rem; }
+.ops-timeline li { padding:.7rem; }
+.ops-timeline time { display:block; font-size:.85rem; color:#665a54; }
+.ops-summary strong { display:block; font-size:1.6rem; }
+.admin-panel progress { width:100%; height:12px; accent-color:#755a50; }
+.ops-card button,.ops-form button,.admin-filter-tabs button { min-height:44px; }
+.ops-card :focus-visible,.ops-template :focus-visible { outline:3px solid #795b4f; outline-offset:3px; }
+@media(max-width:600px) { .ops-directory,.ops-summary,.ops-fields { grid-template-columns:1fr; } .ops-form { padding:.75rem; } }
+
+.admin-sidebar { overflow-y:auto; }

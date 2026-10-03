@@ -23,10 +23,14 @@ const Account = lazy(() => import('./pages/Admin/Account'));
 const Settings = lazy(() => import('./pages/Admin/Settings'));
 const Quotations = lazy(() => import('./pages/Admin/Quotations'));
 const QuotationEditor = lazy(() => import('./pages/Admin/QuotationEditor'));
+const Customers = lazy(() => import('./pages/Admin/Customers'));
+const CustomerDetails = lazy(() => import('./pages/Admin/CustomerDetails'));
+const Tasks = lazy(() => import('./pages/Admin/Tasks'));
+const Suppliers = lazy(() => import('./pages/Admin/Suppliers'));
 const Events = lazy(() => import('./pages/Admin/Events'));
 const PublicQuotation = lazy(() => import('./pages/PublicQuotation'));
 
-const pageTitles: Record<string, string> = { '/': 'Beautiful moments, thoughtfully styled', '/services': 'Our Services', '/gallery': 'Our Work', '/plan-your-event': 'Plan Your Event', '/about': 'About Us', '/contact': 'Get in Touch', '/admin': 'Admin Dashboard', '/admin/login': 'Admin Sign In', '/admin/account': 'Account Settings', '/admin/settings': 'Business Settings', '/admin/enquiries': 'Enquiries', '/admin/quotations': 'Quotations', '/admin/events': 'Events', '/admin/services': 'Manage Services', '/admin/gallery': 'Manage Gallery', '/admin/reviews': 'Manage Reviews' };
+const pageTitles: Record<string, string> = { '/': 'Beautiful moments, thoughtfully styled', '/services': 'Our Services', '/gallery': 'Our Work', '/plan-your-event': 'Plan Your Event', '/about': 'About Us', '/contact': 'Get in Touch', '/admin': 'Admin Dashboard', '/admin/login': 'Admin Sign In', '/admin/account': 'Account Settings', '/admin/settings': 'Business Settings', '/admin/enquiries': 'Enquiries', '/admin/quotations': 'Quotations', '/admin/events': 'Events', '/admin/customers': 'Customers', '/admin/tasks': 'Tasks', '/admin/suppliers': 'Suppliers', '/admin/services': 'Manage Services', '/admin/gallery': 'Manage Gallery', '/admin/reviews': 'Manage Reviews' };
 const pageDescriptions: Record<string, string> = {
   '/': 'GiftHeaven creates thoughtfully styled celebrations, event décor and gifts in Lusaka, Zambia.',
   '/services': 'Explore GiftHeaven event styling services for birthdays, dinners, baby showers, picnics and more.',
@@ -37,7 +41,7 @@ const pageDescriptions: Record<string, string> = {
 };
 
 function AdminRoutes() {
-  return <Routes><Route path="/admin/login" element={<Login />} /><Route element={<ProtectedRoute />}><Route element={<AdminLayout />}><Route path="/admin" element={<Dashboard />} /><Route path="/admin/account" element={<Account />} /><Route path="/admin/settings" element={<Settings />} /><Route path="/admin/enquiries" element={<Enquiries />} /><Route path="/admin/enquiries/:id" element={<EnquiryDetails />} /><Route path="/admin/quotations" element={<Quotations />} /><Route path="/admin/quotations/:id" element={<QuotationEditor />} /><Route path="/admin/events" element={<Events />} /><Route path="/admin/services" element={<ManageServices />} /><Route path="/admin/gallery" element={<ManageGallery />} /><Route path="/admin/reviews" element={<ManageReviews />} /></Route></Route><Route path="*" element={<div className="admin-state">Admin page not found. <Link to="/admin">Go to dashboard</Link></div>} /></Routes>;
+  return <Routes><Route path="/admin/login" element={<Login />} /><Route element={<ProtectedRoute />}><Route element={<AdminLayout />}><Route path="/admin" element={<Dashboard />} /><Route path="/admin/account" element={<Account />} /><Route path="/admin/settings" element={<Settings />} /><Route path="/admin/enquiries" element={<Enquiries />} /><Route path="/admin/enquiries/:id" element={<EnquiryDetails />} /><Route path="/admin/quotations" element={<Quotations />} /><Route path="/admin/quotations/:id" element={<QuotationEditor />} /><Route path="/admin/events" element={<Events />} /><Route path="/admin/events/:id" element={<EnquiryDetails />} /><Route path="/admin/customers" element={<Customers />} /><Route path="/admin/customers/:id" element={<CustomerDetails />} /><Route path="/admin/tasks" element={<Tasks />} /><Route path="/admin/suppliers" element={<Suppliers />} /><Route path="/admin/services" element={<ManageServices />} /><Route path="/admin/gallery" element={<ManageGallery />} /><Route path="/admin/reviews" element={<ManageReviews />} /></Route></Route><Route path="*" element={<div className="admin-state">Admin page not found. <Link to="/admin">Go to dashboard</Link></div>} /></Routes>;
 }
 
 export default function App() {
@@ -45,7 +49,7 @@ export default function App() {
   const firstRender = useRef(true);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
-    document.title = `${pageTitles[pathname] || (pathname.startsWith('/track/') ? 'Your Event Request' : pathname.startsWith('/admin/enquiries/') ? 'Enquiry Details' : pathname.startsWith('/admin/quotations/') ? 'Quotation' : pathname.startsWith('/quote/') ? 'Your Quotation' : 'Page Not Found')} | GiftHeaven`;
+    document.title = `${pageTitles[pathname] || (pathname.startsWith('/track/') ? 'Your Event Request' : pathname.startsWith('/admin/customers/') ? 'Customer Details' : pathname.startsWith('/admin/events/') ? 'Event Preparation' : pathname.startsWith('/admin/enquiries/') ? 'Enquiry Details' : pathname.startsWith('/admin/quotations/') ? 'Quotation' : pathname.startsWith('/quote/') ? 'Your Quotation' : 'Page Not Found')} | GiftHeaven`;
     document.querySelector('meta[name="description"]')?.setAttribute('content', pageDescriptions[pathname] || 'GiftHeaven event styling and gifting in Lusaka, Zambia.');
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.appendChild(robots); }
