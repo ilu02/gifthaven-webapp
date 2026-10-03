@@ -9,7 +9,7 @@ export interface CustomerVisibleUpdate {
 }
 
 export interface CustomerTrackingStatus {
-  code: 'RECEIVED' | 'REVIEWING' | 'PREPARING_QUOTATION' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+  code: 'RECEIVED' | 'REVIEWING' | 'PREPARING_QUOTATION' | 'QUOTATION_READY' | 'QUOTATION_ACCEPTED' | 'QUOTATION_DECLINED' | 'QUOTATION_EXPIRED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
   label: string;
   description: string;
 }
@@ -30,8 +30,8 @@ export interface CustomerTrackingData {
   status: CustomerTrackingStatus;
   timeline: TrackingTimelineItem[];
   updates: CustomerVisibleUpdate[];
-  // These modules are not merged into develop. No draft or guessed financial data.
-  quotation: null;
+  quotation: { number: string; status: string; label: string; path: string } | null;
+  // Payment and receipt modules are not implemented.
   payment: null;
   receipts: never[];
 }
@@ -73,6 +73,7 @@ export function quotationLabel(status: string): string {
     case 'ACCEPTED': return 'Quotation Accepted';
     case 'DECLINED': return 'Quotation Declined';
     case 'EXPIRED': return 'Quotation Expired';
+    case 'CANCELLED': return 'Quotation Cancelled';
     default: return 'Not Ready';
   }
 }

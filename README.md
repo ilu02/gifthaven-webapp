@@ -1,5 +1,37 @@
 # GiftHeaven web app
 
+## Hosted release status (Phase 6.2)
+
+As of 1 October 2026, classification is **NOT READY FOR PRODUCTION**. PR #8 remains open. Production has not been deployed in this release workflow. See [STAGING_ACCEPTANCE.md](STAGING_ACCEPTANCE.md) for Phase 6.1 evidence and [HOSTED_STAGING_SIGNOFF.md](HOSTED_STAGING_SIGNOFF.md) for current hosted gates.
+
+- Staging branch URL: https://gifthaven-staging-git-feature-production-readiness-giftheaven.vercel.app/
+- Candidate deployment: https://gifthaven-staging-k3vhxg0l5-giftheaven.vercel.app/
+- Staging Supabase: `kuyhrfmccocfikogxvvi`. Use only synthetic data here.
+- Existing production-designated Supabase: `skcoyeudhwcxjmufheje`. Its current schema/configuration has not been approved for this release; do not apply staging setup to it by default.
+- Production frontend URL: not verified/deployed by this workflow.
+
+The latest code candidate `e2ebd18c24c950559b39e22b65cd69b2313bf495` has successful Frontend checks/check, Vercel, and Vercel Preview Comments checks. Documentation commits require their own fresh CI confirmation. Hosted browser acceptance and the post-merge develop deployment remain required.
+
+Staging has ten tracked migrations and four deployed functions. Email requires provider configuration and must not be advertised as automatic delivery. Payments and receipts are not implemented.
+
+Supabase reports the GiftHeaven organization is on the Free plan. [Leaked-password protection requires Pro or above](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection). The warning remains active; no plan upgrade or release-risk acceptance has been performed. Use unique password-manager-generated admin passwords as mitigation, but do not describe this as equivalent to compromised-password screening.
+
+### Environment separation and release order
+
+Set `VITE_SUPABASE_URL`, the matching browser-safe `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` separately for staging and production. Verify the actual deployed bundle targets the intended project. `VITE_SITE_URL` must be the canonical HTTPS origin used by copied tracking/quotation links. Never expose server credentials through Vite.
+
+Supabase Auth Site URL and redirect allowlist must match each environment's frontend origin. Keep local development redirects explicit and avoid broad production wildcards. Set Edge Function `PUBLIC_SITE_ORIGIN` for browser CORS and `PUBLIC_SITE_URL` for email links independently. Email secrets (`RESEND_API_KEY`, `CUSTOMER_UPDATE_EMAIL_FROM`) remain server-only. The platform supplies each project's own service-role credential to its functions.
+
+After hosted gates pass: merge PR #8 into develop; deploy and smoke-test that exact develop commit on staging; then review production migrations with a dry run and a verified backup. Deploy all four functions against the intended project explicitly. Promote only the repository's approved, merged release commit. Never copy staging Auth users, enquiries, or tokens into production. Create/verify a production Auth user and matching admin profile using a trusted administrator connection; do not hardcode credentials.
+
+### Rollback
+
+- Frontend: record the accepted deployment ID and commit before release; redeploy the previous known-good Vercel deployment with its matching environment configuration.
+- Edge Functions: redeploy the previous reviewed function source against the correct project. Check schema compatibility first.
+- Database: applied migrations have no automatic down migration. Prefer an additive forward fix; never reset production. A restore needs a verified Supabase backup/export and a rehearsed recovery process, including any data written after the backup. Storage objects need their own recovery plan.
+
+No automatic rollback, backup schedule, or monitoring provider is claimed as configured.
+
 ## Production readiness (Phase 6)
 
 The production deployment steps are in [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md). This repository provides code and configuration; it does not prove that the hosted Supabase project or Vercel site has been deployed or accepted.
@@ -432,19 +464,21 @@ Provider references: [Resend email API](https://resend.com/docs/api-reference/em
 
 ### Quotation, payment and receipt integration boundary
 
-The quotations/events feature is present, but the tracking response still intentionally contains `quotation: null`, `payment: null`, and `receipts: []` until an explicit, customer-safe integration is implemented and tested. The quotation is available separately through its own secure `/quote/:token` link. Tracking does not infer a published quote from an internal `QUOTED` status; it displays **Quotation Being Prepared**. Payment and receipt features are not implemented. Do not read arbitrary optional tables or expose raw payment/provider data to manufacture an integration.
+Tracking now includes the matching published quotation number, safe status, and relative `/quote/:token` link. Draft quotations remain hidden. The Edge Function allowlists the summary and rejects arbitrary link destinations. Date-based expiry matches quotation rules. Payment and receipt features are not implemented: the response retains `payment: null` and `receipts: []`. Do not claim payment support or expose raw provider data.
 
 ### Deployment and acceptance checklist
 
-The migration and Edge Functions are implemented and checked locally. They have **not** been applied or deployed to the hosted project by this phase. Production credentials and email configuration are not supplied by this repository.
+The tracked migrations and all four Edge Functions have been deployed to the separate staging project and tested through live API flows. Hosted browser sign-off remains incomplete. Production deployment is still gated; production credentials and email configuration are not supplied by this repository.
 
 1. Use the Supabase CLI against the intended development/staging project. Run `supabase migration list` and reconcile its history first. If a separate unmerged feature's migration is already on that project, do not use `db reset --linked` or overwrite its history to force this branch through.
 2. Review `supabase db push --dry-run`, then apply the tracking migration with `supabase db push` after that history is reconciled. Existing enquiries are backfilled in the migration transaction; no customer data is deleted.
-3. Deploy both functions:
+3. Deploy all four functions to the explicitly selected project:
 
    ```sh
-   supabase functions deploy get-customer-tracking
-   supabase functions deploy send-customer-update
+   supabase functions deploy get-customer-tracking --project-ref <approved-project-ref>
+   supabase functions deploy send-customer-update --project-ref <approved-project-ref>
+   supabase functions deploy get-public-quotation --project-ref <approved-project-ref>
+   supabase functions deploy respond-to-quotation --project-ref <approved-project-ref>
    ```
 
 4. Configure the verified business contact and HTTPS site origin on the frontend. Configure email secrets only if email delivery is required. Deploy the frontend after the database/functions.
