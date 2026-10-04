@@ -86,3 +86,15 @@ See [HOSTED_STAGING_SIGNOFF.md](HOSTED_STAGING_SIGNOFF.md) for access recovery a
 - [ ] Schedule and test a restore in a separate project. Export data securely if the plan or retention policy requires it; protect exports as customer data.
 - [ ] Configure an error monitoring provider and alert destination. No DSN or provider is included in source.
 - [ ] Check Edge Function errors, Auth failures, and email delivery logs after launch.
+
+## Google Calendar (NOT CONFIGURED)
+
+- [ ] Enable Google Calendar API and complete the production OAuth consent configuration.
+- [ ] Register the exact production `google-calendar-callback` redirect URI in Google Cloud.
+- [ ] Apply the calendar migration and deploy both Google Calendar Edge Functions to staging first.
+- [ ] Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_CALENDAR_CRON_SECRET`, `PUBLIC_SITE_URL`, and `PUBLIC_SITE_ORIGIN` as server-only secrets in each environment.
+- [ ] Configure a Supabase Cron call with the cron secret stored in Vault; confirm queued changes process while the website is closed.
+- [ ] Connect the business Google account and select one writable primary calendar.
+- [ ] Test confirmed booking creation, date/time/venue update, stable Google event ID on retry, cancellation marking, and reminders in Africa/Lusaka.
+- [ ] Test anonymous and non-admin rejection for calendar admin actions and ensure no OAuth token appears in browser responses or storage.
+- [ ] Test disconnect and reconnection; confirm historical calendar events remain.

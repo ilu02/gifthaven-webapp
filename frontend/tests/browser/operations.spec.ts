@@ -78,6 +78,7 @@ async function setup(page: Page) {
     suppliers: [{ id, name: 'Synthetic florist', category: 'Flowers', active: true, phone: '0971234567' }],
     event_suppliers: [],
     event_requirements: [],
+    event_calendar_syncs: [],
     checklist_templates: [],
     enquiry_notes: [],
     customer_updates: [],
@@ -120,6 +121,7 @@ async function setup(page: Page) {
     if (path.endsWith('/auth/v1/token')) return respond(session);
     if (path.endsWith('/auth/v1/user')) return respond(user);
     if (path.endsWith('/auth/v1/logout')) return respond({});
+    if (path.endsWith('/functions/v1/google-calendar')) return respond({ connected: false, configured: false });
     if (path.endsWith('/event_task_summaries'))
       return respond([
         {
@@ -193,6 +195,7 @@ for (const width of [360, 430, 768, 1024, 1440])
       `/admin/customers/${id}`,
       '/admin/tasks',
       '/admin/suppliers',
+      '/admin/settings/integrations',
       `/admin/events/${id}`,
     ]) {
       await page.goto(path);
@@ -204,6 +207,8 @@ for (const width of [360, 430, 768, 1024, 1440])
         await expect(page.getByRole('heading', { name: 'Confirm venue' })).toBeVisible();
       else if (path === '/admin/suppliers')
         await expect(page.getByRole('heading', { name: 'Synthetic florist' })).toBeVisible();
+      else if (path === '/admin/settings/integrations')
+        await expect(page.getByRole('heading', { name: 'Google Calendar', exact: true })).toBeVisible();
       else await expect(page.getByRole('heading', { name: 'Synthetic Customer' })).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -235,6 +240,39 @@ for (const width of [360, 430, 768, 1024, 1440])
     }
     await page.screenshot({ path: `test-results/operations-${width}.png`, fullPage: true });
   });
+
+test('admin can choose, test, sync and disconnect a business calendar on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page);
+  let connected = true;
+  let selected = '';
+  let auto = false;
+  await page.route('http://127.0.0.1:54325/functions/v1/google-calendar', async route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' } });
+    const action = route.request().postDataJSON()?.action;
+    const body = action === 'status' ? { connected, configured: true, account: 'synthetic@example.test', calendarId: selected, calendarName: selected ? 'GiftHeaven Events' : null, syncEnabled: auto, lastSync: null, lastError: null }
+      : action === 'calendars' ? { calendars: [{ id: 'synthetic-calendar', name: 'GiftHeaven Events', accessRole: 'owner' }] }
+      : action === 'save' ? (selected = route.request().postDataJSON().calendarId, auto = route.request().postDataJSON().syncEnabled, { ok: true })
+      : action === 'test' ? { ok: true }
+      : action === 'sync-all' ? { synced: 1, failed: 0 }
+      : action === 'disconnect' ? (connected = false, { ok: true }) : { error: 'Unexpected action' };
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  });
+  await page.goto('/admin/settings/integrations');
+  await expect(page.getByText('synthetic@example.test')).toBeVisible();
+  await page.getByLabel('Business calendar').selectOption('synthetic-calendar');
+  await page.getByLabel('Automatically sync confirmed events').check();
+  await page.getByRole('button', { name: 'Save calendar' }).click();
+  await expect(page.getByText('Calendar settings saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  await expect(page.getByText('Google Calendar connection is working.')).toBeVisible();
+  await page.getByRole('button', { name: 'Sync upcoming events' }).click();
+  await expect(page.getByText(/1 upcoming events synchronized/)).toBeVisible();
+  page.once('dialog', dialog => void dialog.accept());
+  await page.getByRole('button', { name: 'Disconnect' }).click();
+  await expect(page.getByText('Not connected')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
 test('admin checklist, templates, requirements, suppliers, CRM notes and completion warning', async ({
   page,
 }) => {

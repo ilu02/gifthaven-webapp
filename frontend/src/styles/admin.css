@@ -17,6 +17,10 @@
 .admin-settings-grid input, .admin-settings-grid select, .admin-settings-grid textarea { width: 100%; min-height: 44px; padding: .65rem; border: 1px solid #b8b2aa; border-radius: 8px; font: inherit; }
 .admin-settings-grid textarea { min-height: 120px; resize: vertical; }
 .admin-settings-grid :is(input, select, textarea):focus-visible { outline: 2px solid #7f4b2f; outline-offset: 2px; }
+.admin-settings-grid fieldset { min-width: 0; border: 1px solid #e8e3dc; border-radius: 8px; padding: .8rem; }
+.admin-settings-grid fieldset label, .admin-settings-grid .calendar-switch { flex-direction: row; align-items: center; font-weight: 500; margin: .35rem 0; }
+.admin-settings-grid input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; flex: 0 0 20px; }
+.admin-settings .admin-actions button { min-height: 44px; max-width: 100%; white-space: normal; }
 .error-actions { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
 
 /* Event operations: cards keep private operational detail readable on narrow screens. */

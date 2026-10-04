@@ -18,3 +18,11 @@ verify_jwt = false
 # This also supports projects using asymmetric Auth signing keys.
 [functions.send-customer-update]
 verify_jwt = false
+
+# JWT is checked in the handler for admin actions. The cron action uses a
+# separate server-only secret; the callback validates one-time OAuth state.
+[functions.google-calendar]
+verify_jwt = false
+
+[functions.google-calendar-callback]
+verify_jwt = false
