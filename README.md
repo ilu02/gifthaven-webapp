@@ -653,8 +653,8 @@ describe the current consent and scope requirements.
 Automatic sync requires a **server-side recurring call** to `google-calendar` with
 JSON `{"action":"cron"}` and the `x-calendar-cron-secret` header. Configure this in
 Supabase Cron, storing that header value in Vault, at a suitable interval such as
-every five minutes. The function processes a bounded queue of 25 bookings per run;
-failed items remain visible for manual retry. Without this Cron job, only the admin
+every five minutes. The function processes a bounded queue of 25 pending or failed
+bookings per run; failures also remain visible for manual retry. Without this Cron job, only the admin
 `Sync now` and `Sync upcoming events` actions run. Bulk sync processes up to ten
 upcoming unsynchronized bookings per click and reports how many remain. Do not put the cron secret in a
 browser, cron URL, or Git. The Edge Function has JWT gateway verification disabled
@@ -671,3 +671,26 @@ and leaves historical Google events intact. Reconnect and reselect the calendar 
 access expires. Test connection, time zone, reminders, create/update/cancel, duplicate
 prevention, and non-admin denial on staging before treating the integration as live.
 No Google credentials or live Google Calendar verification are included in source.
+
+### Google Calendar staging status (4 October 2026)
+
+The staging project is `kuyhrfmccocfikogxvvi`. Its exact OAuth redirect URI is
+`https://kuyhrfmccocfikogxvvi.supabase.co/functions/v1/google-calendar-callback`.
+The event-operations and Calendar migrations are applied with the tracked versions
+`20261003180950` and `20261004060859`. Both Calendar Edge Functions are deployed.
+Live calls without credentials return 403 for admin actions and 401 for Cron; the
+callback returns 503 while Google configuration is absent. A foreign web origin is
+not granted CORS. This proves endpoint rejection, not a completed Google sync.
+
+Staging currently has no Google connection, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, or `GOOGLE_CALENDAR_CRON_SECRET`.
+Google Cloud OAuth consent, a web client, the Calendar API, an approved test
+account, and a selected writable calendar remain to be configured. Store the
+client secret only in staging Supabase Edge Function secrets. Use the exact callback
+URI above and set `PUBLIC_SITE_URL` and `PUBLIC_SITE_ORIGIN` to the actual hosted
+staging origin. Then configure the five-minute Supabase Cron invocation with its
+shared secret in Vault, verify it processes both `PENDING` and `FAILED` rows, and
+run the real booking create/update/cancel and reminder acceptance tests. The
+connected Vercel team currently returns 403, so a current staging frontend build
+and hosted UI acceptance also remain unverified. Do not use this feature in
+production until those checks pass.

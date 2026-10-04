@@ -45,7 +45,8 @@ Deno.serve(async request => {
       if (!secret || request.headers.get('x-calendar-cron-secret') !== secret) return json({ error: 'Unauthorized' }, 401, request);
       const linked = await connection();
       if (!linked?.sync_enabled || !linked.selected_calendar_id) return json({ synced: 0, failed: 0 }, 200, request);
-      const { data, error } = await db().from('event_calendar_syncs').select('enquiry_id').eq('sync_status', 'PENDING').order('updated_at').limit(25);
+      const { data, error } = await db().from('event_calendar_syncs').select('enquiry_id')
+        .in('sync_status', ['PENDING', 'FAILED']).order('updated_at').limit(25);
       if (error) throw new Error('Queue unavailable');
       return json(await batch((data ?? []).map(item => item.enquiry_id), false), 200, request);
     }

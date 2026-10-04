@@ -87,7 +87,15 @@ See [HOSTED_STAGING_SIGNOFF.md](HOSTED_STAGING_SIGNOFF.md) for access recovery a
 - [ ] Configure an error monitoring provider and alert destination. No DSN or provider is included in source.
 - [ ] Check Edge Function errors, Auth failures, and email delivery logs after launch.
 
-## Google Calendar (NOT CONFIGURED)
+## Google Calendar (STAGING SETUP INCOMPLETE, checked 4 October 2026)
+
+- **PASS:** Staging migrations `20261003180950` and `20261004060859` are applied; Calendar tables have RLS.
+- **PASS:** `google-calendar` and `google-calendar-callback` are deployed to staging; anonymous admin action and unsigned Cron requests are rejected.
+- **PASS:** Foreign-origin CORS preflight receives no allow-origin header.
+- **BLOCKED:** Vercel team access returns 403, so the Calendar UI is not verified on a current hosted staging build.
+- **NOT CONFIGURED:** Staging Google OAuth credentials, Google account connection, selected calendar, and scheduled reconciliation.
+- **BLOCKED:** Live event creation, update, cancellation, reminders, retry, and disconnect acceptance await Google OAuth and a hosted frontend.
+- **BLOCKED:** Supabase security advisor still reports leaked-password protection disabled; confirm Auth configuration before production.
 
 - [ ] Enable Google Calendar API and complete the production OAuth consent configuration.
 - [ ] Register the exact production `google-calendar-callback` redirect URI in Google Cloud.
