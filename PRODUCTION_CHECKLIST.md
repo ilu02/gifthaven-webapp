@@ -92,7 +92,7 @@ See [HOSTED_STAGING_SIGNOFF.md](HOSTED_STAGING_SIGNOFF.md) for access recovery a
 - **PASS:** Staging migrations `20261003180950` and `20261004060859` are applied; Calendar tables have RLS.
 - **PASS:** `google-calendar` and `google-calendar-callback` are deployed to staging; anonymous admin action and unsigned Cron requests are rejected.
 - **PASS:** Foreign-origin CORS preflight receives no allow-origin header.
-- **BLOCKED:** Vercel team access returns 403, so the Calendar UI is not verified on a current hosted staging build.
+- **BLOCKED:** Feature preview deployments are blocked by Vercel's project-collaboration check; their Git commit author is not attributed to `ilu02` on GitHub. Scoped Vercel API requests also return 403. The Calendar UI is not verified on a current hosted staging build.
 - **NOT CONFIGURED:** Staging Google OAuth credentials, Google account connection, selected calendar, and scheduled reconciliation.
 - **BLOCKED:** Live event creation, update, cancellation, reminders, retry, and disconnect acceptance await Google OAuth and a hosted frontend.
 - **BLOCKED:** Supabase security advisor still reports leaked-password protection disabled; confirm Auth configuration before production.

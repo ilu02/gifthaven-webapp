@@ -691,6 +691,9 @@ URI above and set `PUBLIC_SITE_URL` and `PUBLIC_SITE_ORIGIN` to the actual hoste
 staging origin. Then configure the five-minute Supabase Cron invocation with its
 shared secret in Vault, verify it processes both `PENDING` and `FAILED` rows, and
 run the real booking create/update/cancel and reminder acceptance tests. The
-connected Vercel team currently returns 403, so a current staging frontend build
-and hosted UI acceptance also remain unverified. Do not use this feature in
+connected Vercel team currently returns 403 for scoped API requests. The feature
+preview deployments are also blocked by Vercel's project-collaboration check;
+GitHub does not attribute their commit author email to the `ilu02` account. A new
+commit using the account-associated GitHub private email is being used to test
+that diagnosis. Hosted UI acceptance remains unverified. Do not use this feature in
 production until those checks pass.
