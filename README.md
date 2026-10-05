@@ -677,23 +677,33 @@ No Google credentials or live Google Calendar verification are included in sourc
 The staging project is `kuyhrfmccocfikogxvvi`. Its exact OAuth redirect URI is
 `https://kuyhrfmccocfikogxvvi.supabase.co/functions/v1/google-calendar-callback`.
 The event-operations and Calendar migrations are applied with the tracked versions
-`20261003180950` and `20261004060859`. Both Calendar Edge Functions are deployed.
+`20261003180950` and `20261004060859`, followed by the scheduler-extension,
+server-role grant, and pg_net schema correction migrations dated 5 October 2026.
+Both Calendar Edge Functions are deployed.
 Live calls without credentials return 403 for admin actions and 401 for Cron; the
 callback returns 503 while Google configuration is absent. A foreign web origin is
 not granted CORS. This proves endpoint rejection, not a completed Google sync.
 
 Staging currently has no Google connection, `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, or `GOOGLE_CALENDAR_CRON_SECRET`.
+`GOOGLE_CLIENT_SECRET`, or `GOOGLE_REDIRECT_URI`. The server-only Cron secret
+is configured in the Edge Function environment and Supabase Vault. A five-minute
+`giftheaven-google-calendar-staging` job calls the function; it remains idle
+until a calendar is connected and automatic sync is enabled. Its first call
+revealed a missing server-role grant in the staging Data API; the tracked
+`google_calendar_server_grants` migration fixed that. The next scheduled call
+returned HTTP 200 with zero work, confirming transport and shared-secret
+authentication. `pg_net` was then moved into the `extensions` schema after
+confirming its request queue was empty; another authenticated call returned 200.
+Real queued-event processing remains untested.
 Google Cloud OAuth consent, a web client, the Calendar API, an approved test
 account, and a selected writable calendar remain to be configured. Store the
 client secret only in staging Supabase Edge Function secrets. Use the exact callback
 URI above and set `PUBLIC_SITE_URL` and `PUBLIC_SITE_ORIGIN` to the actual hosted
-staging origin. Then configure the five-minute Supabase Cron invocation with its
-shared secret in Vault, verify it processes both `PENDING` and `FAILED` rows, and
+staging origin. Verify the scheduled job processes both `PENDING` and `FAILED` rows, and
 run the real booking create/update/cancel and reminder acceptance tests. The
-connected Vercel team currently returns 403 for scoped API requests. The feature
-preview deployments are also blocked by Vercel's project-collaboration check;
-GitHub does not attribute their commit author email to the `ilu02` account. A new
-commit using the account-associated GitHub private email is being used to test
-that diagnosis. Hosted UI acceptance remains unverified. Do not use this feature in
+feature preview now builds successfully on Vercel after the commit author was
+changed to the `ilu02` GitHub private email. Scoped Vercel team API calls still
+return 403, and the protected hosted UI has not been checked. Supabase's
+leaked-password protection is unavailable on this project's Free plan; use long,
+unique admin passwords and MFA until an upgrade makes it available. Do not use this feature in
 production until those checks pass.

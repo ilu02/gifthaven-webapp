@@ -14,7 +14,10 @@ test('Phase 7 migrations and admin-only operations in PostgreSQL', async (t) => 
  create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;`);
   const dir = new URL('../../supabase/migrations/', import.meta.url);
   const files = (await readdir(dir))
-    .filter((f) => f.endsWith('.sql') && !f.includes('restrict_rls_auto_enable'))
+    .filter((f) => f.endsWith('.sql') && !f.includes('restrict_rls_auto_enable')
+      // pg_cron and pg_net are hosted Supabase extensions unavailable in PGlite.
+      && !f.includes('google_calendar_scheduler_extensions')
+      && !f.includes('relocate_calendar_pg_net'))
     .sort();
   for (const f of files) {
     if (f.includes('google_calendar_sync')) {

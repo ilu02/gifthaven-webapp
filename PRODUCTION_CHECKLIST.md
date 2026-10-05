@@ -89,13 +89,14 @@ See [HOSTED_STAGING_SIGNOFF.md](HOSTED_STAGING_SIGNOFF.md) for access recovery a
 
 ## Google Calendar (STAGING SETUP INCOMPLETE, checked 4 October 2026)
 
-- **PASS:** Staging migrations `20261003180950` and `20261004060859` are applied; Calendar tables have RLS.
+- **PASS:** Staging Calendar and three follow-up scheduler/server-grant migrations are applied with tracked versions; Calendar tables have RLS. `pg_net` is in the `extensions` schema.
 - **PASS:** `google-calendar` and `google-calendar-callback` are deployed to staging; anonymous admin action and unsigned Cron requests are rejected.
 - **PASS:** Foreign-origin CORS preflight receives no allow-origin header.
-- **BLOCKED:** Feature preview deployments are blocked by Vercel's project-collaboration check; their Git commit author is not attributed to `ilu02` on GitHub. Scoped Vercel API requests also return 403. The Calendar UI is not verified on a current hosted staging build.
-- **NOT CONFIGURED:** Staging Google OAuth credentials, Google account connection, selected calendar, and scheduled reconciliation.
+- **PASS:** The Calendar feature branch preview builds on Vercel after using the GitHub-account-associated commit email. The deployed preview still needs protected UI acceptance; scoped Vercel team API requests return 403.
+- **PASS:** The five-minute staging reconciliation job uses a shared secret held by the Edge Function environment and Supabase Vault. After the server-role grant migration, a scheduled call returned HTTP 200 with zero work. Verify actual queued-event processing after OAuth connection.
+- **NOT CONFIGURED:** Staging Google OAuth credentials, Google account connection, and selected calendar.
 - **BLOCKED:** Live event creation, update, cancellation, reminders, retry, and disconnect acceptance await Google OAuth and a hosted frontend.
-- **BLOCKED:** Supabase security advisor still reports leaked-password protection disabled; confirm Auth configuration before production.
+- **BLOCKED:** Supabase security advisor still reports leaked-password protection disabled. The GiftHeaven organization is on the Free plan, which does not offer this feature. Use strong unique admin passwords and MFA; consider a Pro upgrade before production.
 
 - [ ] Enable Google Calendar API and complete the production OAuth consent configuration.
 - [ ] Register the exact production `google-calendar-callback` redirect URI in Google Cloud.
