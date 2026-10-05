@@ -61,3 +61,14 @@ export async function signOut(): Promise<void> {
   const { error } = await client().auth.signOut();
   if (error) throw new Error('Unable to sign out. Please try again.');
 }
+
+export async function requestAdminPasswordReset(email: string): Promise<void> {
+  const redirectTo = `${window.location.origin}/admin/reset-password`;
+  const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) throw new Error('Unable to request a password reset. Please try again later.');
+}
+
+export async function setAdminPassword(password: string): Promise<void> {
+  const { error } = await client().auth.updateUser({ password });
+  if (error) throw new Error('Unable to set your password. Please request a new link and try again.');
+}
