@@ -692,8 +692,10 @@ staging Supabase callback above. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
 are stored in staging Edge Function secrets; the initial secret was rotated and
 disabled. The staging `GOOGLE_REDIRECT_URI`, `PUBLIC_SITE_URL`, and
 `PUBLIC_SITE_ORIGIN` secret digests match the callback and hosted preview origin.
-No Google account or writable calendar has been connected yet, so real Calendar
-event synchronization is **not verified**. Testing-mode Google refresh tokens
+The approved test account completed the OAuth callback; one connection and its
+Vault refresh-token reference are present in staging. No writable calendar has
+been selected and automatic sync is off, so real Calendar event synchronization
+is **not verified**. Testing-mode Google refresh tokens
 for these Calendar scopes may expire after seven days; reconnection or an
 appropriately verified production OAuth app will be needed for sustained use.
 
@@ -707,8 +709,8 @@ returned HTTP 200 with zero work, confirming transport and shared-secret
 authentication. `pg_net` was then moved into the `extensions` schema after
 confirming its request queue was empty; another authenticated call returned 200.
 Real queued-event processing remains untested.
-An authenticated staging admin must connect the approved Google test account and
-select a writable calendar. Verify the scheduled job processes both `PENDING` and
+An authenticated staging admin must select a writable business calendar and enable
+automatic sync. Verify the scheduled job processes both `PENDING` and
 `FAILED` rows, then run the real booking create/update/cancel and reminder
 acceptance tests. The
 feature preview now builds successfully on Vercel after the commit author was
