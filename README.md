@@ -672,7 +672,7 @@ access expires. Test connection, time zone, reminders, create/update/cancel, dup
 prevention, and non-admin denial on staging before treating the integration as live.
 No Google credentials or live Google Calendar verification are included in source.
 
-### Google Calendar staging status (4 October 2026)
+### Google Calendar staging status (6 October 2026)
 
 The staging project is `kuyhrfmccocfikogxvvi`. Its exact OAuth redirect URI is
 `https://kuyhrfmccocfikogxvvi.supabase.co/functions/v1/google-calendar-callback`.
@@ -680,13 +680,25 @@ The event-operations and Calendar migrations are applied with the tracked versio
 `20261003180950` and `20261004060859`, followed by the scheduler-extension,
 server-role grant, and pg_net schema correction migrations dated 5 October 2026.
 Both Calendar Edge Functions are deployed.
-Live calls without credentials return 403 for admin actions and 401 for Cron; the
-callback returns 503 while Google configuration is absent. A foreign web origin is
-not granted CORS. This proves endpoint rejection, not a completed Google sync.
+The pre-credential checks returned 403 for unauthenticated admin actions and 401
+for Cron without its secret; the callback returned 503 while Google configuration
+was absent. A foreign web origin was not granted CORS. These checks proved endpoint
+rejection, not a completed Google sync.
 
-Staging currently has no Google connection, `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`, or `GOOGLE_REDIRECT_URI`. The server-only Cron secret
-is configured in the Edge Function environment and Supabase Vault. A five-minute
+Staging now has a dedicated Google Cloud project, `GiftHeaven Calendar Staging`
+(`giftheaven-calendar-staging`), with the Calendar API enabled. Its external OAuth
+app remains in Testing with one approved test user. The web client has only the
+staging Supabase callback above. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+are stored in staging Edge Function secrets; the initial secret was rotated and
+disabled. The staging `GOOGLE_REDIRECT_URI`, `PUBLIC_SITE_URL`, and
+`PUBLIC_SITE_ORIGIN` secret digests match the callback and hosted preview origin.
+No Google account or writable calendar has been connected yet, so real Calendar
+event synchronization is **not verified**. Testing-mode Google refresh tokens
+for these Calendar scopes may expire after seven days; reconnection or an
+appropriately verified production OAuth app will be needed for sustained use.
+
+The server-only Cron secret is configured in the Edge Function environment and
+Supabase Vault. A five-minute
 `giftheaven-google-calendar-staging` job calls the function; it remains idle
 until a calendar is connected and automatic sync is enabled. Its first call
 revealed a missing server-role grant in the staging Data API; the tracked
@@ -695,12 +707,10 @@ returned HTTP 200 with zero work, confirming transport and shared-secret
 authentication. `pg_net` was then moved into the `extensions` schema after
 confirming its request queue was empty; another authenticated call returned 200.
 Real queued-event processing remains untested.
-Google Cloud OAuth consent, a web client, the Calendar API, an approved test
-account, and a selected writable calendar remain to be configured. Store the
-client secret only in staging Supabase Edge Function secrets. Use the exact callback
-URI above and set `PUBLIC_SITE_URL` and `PUBLIC_SITE_ORIGIN` to the actual hosted
-staging origin. Verify the scheduled job processes both `PENDING` and `FAILED` rows, and
-run the real booking create/update/cancel and reminder acceptance tests. The
+An authenticated staging admin must connect the approved Google test account and
+select a writable calendar. Verify the scheduled job processes both `PENDING` and
+`FAILED` rows, then run the real booking create/update/cancel and reminder
+acceptance tests. The
 feature preview now builds successfully on Vercel after the commit author was
 changed to the `ilu02` GitHub private email. Scoped Vercel team API calls still
 return 403, and the protected hosted UI has not been checked. Supabase's
