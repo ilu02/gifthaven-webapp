@@ -35,7 +35,7 @@ export default function ResetPassword() {
     <Link className="admin-login-brand" to="/">GIFT HEAVEN <span>ADMIN STUDIO</span></Link>
     <p className="admin-kicker">Account access</p>
     <h1>Choose a password.</h1>
-    {loading ? <p role="status">Checking your link…</p> : urlError || !session ?
+    {loading && !session && !urlError ? <p role="status">Checking your link…</p> : urlError || !session ?
       <><p role="alert">This link is invalid or has expired. Request a fresh password reset link.</p><Link to="/admin/forgot-password">Request a new link</Link></> :
       <form onSubmit={event => void submit(event)}>
         <label htmlFor="new-password">New password</label>
