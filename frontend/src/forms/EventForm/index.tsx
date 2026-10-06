@@ -15,12 +15,12 @@ import { validateStep } from './validation';
 
 const steps = [
   { label: 'Occasion', title: 'What are you celebrating?', description: 'Tell us the kind of moment you have in mind.' },
-  { label: 'Details', title: 'Event Details', description: 'Share the date, place and guest count.' },
+  { label: 'Details', title: 'When and where will it happen?', description: 'Share the date, place and guest count.' },
   { label: 'Services', title: 'What services do you need?', description: 'Select the parts of the setup you would like us to handle.' },
   { label: 'Style', title: 'What style are you going for?', description: 'Choose a look and tell us your preferred colours.' },
   { label: 'Inspiration', title: 'Show us your inspiration', description: 'Add any pictures that help us see your idea.' },
   { label: 'Budget', title: 'What feels comfortable?', description: 'Choose an approximate range if you have one in mind.' },
-  { label: 'Contact', title: 'Contact Information', description: 'Add your details so we can follow up about your request.' },
+  { label: 'Contact', title: 'How can we reach you?', description: 'Add your details so we can follow up about your request.' },
   { label: 'Review', title: 'One last look', description: 'Check the details before sending your quotation request.' },
 ] as const;
 

@@ -46,7 +46,7 @@ export default function Gallery() {
         {categories.map(value => <button key={value} type="button" aria-pressed={category === value} onClick={() => setCategory(value)}>{value}</button>)}
       </nav>
       <p className="collection-count" role="status">{visibleCount} {visibleCount === 1 ? 'photo' : 'photos'} {category === 'All' ? 'across all collections' : `in ${category}`}</p>
-      {loading && <p className="service-state" role="status">Loading latest gallery images…</p>}
+      {loading && <div className="public-gallery-loading" role="status" aria-label="Loading latest gallery images"><span>Gathering the latest moments…</span><i /><i /><i /></div>}
       {error && <p className="service-state" role="alert">Latest gallery images could not be loaded. The collection below is still available.</p>}
       {visibleCount === 0 ? <p className="gallery-empty" role="status">No photos in this collection yet.</p> : <section className="gallery-grid" aria-label={`${category} GiftHeaven setups`}>
         {visibleManaged.map(item => <article key={item.id} className="gallery-item"><span className="photo"><img src={galleryImageUrl(item.storage_path)} alt={item.description || item.title || 'GiftHeaven event setup'} loading="lazy" /></span><div className="photo-caption"><div><h2>{item.title || 'A GiftHeaven celebration'}</h2><p>{item.category || 'Event styling'}</p></div></div></article>)}
