@@ -1,5 +1,6 @@
 import { getSupabase } from '../lib/supabase';
 import { site } from '../data/site';
+import { resolvePublicSiteOrigin } from '../utils/publicSiteOrigin';
 import { daysUntil } from '../utils/format';
 import type { Enquiry } from '../types/database';
 import type { AdminQuotationDetail, DraftQuotationInput, PublicQuotation, Quotation, QuotationItem, QuotationStatusHistory, UpcomingEvent } from '../types/quotation';
@@ -81,7 +82,7 @@ export async function getEvents(): Promise<UpcomingEvent[]> {
   return enquiries.filter(enquiry => enquiry.status !== 'CANCELLED' || byEnquiry.get(enquiry.id)?.accepted_at)
     .map(enquiry => ({ enquiry, quotation: byEnquiry.get(enquiry.id) ?? null, daysUntil: daysUntil(enquiry.event_date) }));
 }
-export function customerQuotationUrl(token: string): string { return `${site.publicSiteUrl || window.location.origin}/quote/${encodeURIComponent(token)}`; }
+export function customerQuotationUrl(token: string): string { return `${resolvePublicSiteOrigin(site.publicSiteUrl, window.location.origin)}/quote/${encodeURIComponent(token)}`; }
 
 async function publicRequest<T>(functionName: string, body: Record<string, string>): Promise<T> {
   const url = import.meta.env.VITE_SUPABASE_URL?.trim();

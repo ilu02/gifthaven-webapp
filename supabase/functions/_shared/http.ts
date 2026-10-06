@@ -7,12 +7,22 @@ export const responseHeaders = {
   'X-Content-Type-Options': 'nosniff',
 };
 
+export function allowedSiteOrigins(primary = '', additional = ''): Set<string> {
+  const allowed = new Set(['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5184']);
+  for (const value of [primary, ...additional.split(',')].map(item => item.trim()).filter(Boolean).slice(0, 20)) {
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:') allowed.add(url.origin);
+    } catch { /* invalid configuration never grants an origin */ }
+  }
+  return allowed;
+}
+
 function headers(request: Request): HeadersInit {
   const origin = request.headers.get('Origin');
   const runtime = globalThis as typeof globalThis & { Deno?: { env: { get(name: string): string | undefined } } };
   const configured = runtime.Deno?.env.get('PUBLIC_SITE_ORIGIN') || runtime.Deno?.env.get('PUBLIC_SITE_URL') || '';
-  const allowed = new Set(['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5184']);
-  if (configured) { try { allowed.add(new URL(configured).origin); } catch { /* invalid configuration denies the origin */ } }
+  const allowed = allowedSiteOrigins(configured, runtime.Deno?.env.get('PUBLIC_SITE_ORIGINS') || '');
   return { ...responseHeaders, ...(origin && allowed.has(origin) ? { 'Access-Control-Allow-Origin': origin } : {}), Vary: 'Origin' };
 }
 

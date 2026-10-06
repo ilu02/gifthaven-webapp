@@ -1,8 +1,9 @@
 import { site } from '../data/site';
 import type { Enquiry } from '../types/database';
+import { resolvePublicSiteOrigin } from './publicSiteOrigin';
 
 export function trackingUrl(token: string): string {
-  return `${site.publicSiteUrl || window.location.origin}/track/${encodeURIComponent(token)}`;
+  return `${resolvePublicSiteOrigin(site.publicSiteUrl, window.location.origin)}/track/${encodeURIComponent(token)}`;
 }
 
 export function whatsappUrl(number: string, message: string): string | null {
