@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { customerStatus, trackingTimeline } from '../../../supabase/functions/_shared/tracking';
 
 // All requests are intercepted. These fixtures never touch a real Supabase
@@ -240,6 +241,39 @@ test('non-admin account cannot see switcher or enter admin routes', async ({ pag
     await expect(page).toHaveURL(/\/admin\/login$/);
     await expect(page.getByRole('navigation', { name: 'Admin navigation' })).toHaveCount(0);
   }
+});
+
+test('published quotation remains readable on mobile and downloads a real PDF', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBackend(page);
+  await page.route('http://127.0.0.1:54325/functions/v1/get-public-quotation', route =>
+    route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        quote_number: 'GH-Q-2099-000001', status: 'SENT', currency: 'ZMW',
+        subtotal: 1500, discount_amount: 0, tax_amount: 0, total: 1500,
+        customer_note: 'A synthetic staging proposal.', terms: 'Synthetic test terms.',
+        valid_until: '2099-10-01', created_at: timestamp, customer_name: 'Test Customer',
+        event_type: 'Dinner', event_date: '2099-10-24', event_time: '18:00',
+        location: 'Test garden, Lusaka', items: [
+          { description: 'Table styling', quantity: 1, unit_price: 1000, line_total: 1000 },
+          { description: 'Flowers', quantity: 2, unit_price: 250, line_total: 500 },
+        ],
+      }),
+    }),
+  );
+  await page.goto(`/quote/${token}`);
+  await expect(page.getByRole('heading', { name: 'Your GiftHeaven quotation' })).toBeVisible();
+  await expect(page.getByText('Table styling')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('GH-Q-2099-000001.pdf');
+  const bytes = await readFile(await download.path());
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(bytes.length).toBeGreaterThan(1000);
 });
 
 test('public routes and enquiry submission retain working flow with tracking success', async ({ page }) => {
