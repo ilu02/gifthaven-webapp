@@ -281,6 +281,10 @@ test('public routes and enquiry submission retain working flow with tracking suc
   for (const path of ['/', '/services', '/gallery', '/about', '/contact']) {
     await page.goto(path); await expect(page.locator('h1')).toBeVisible();
   }
+  await page.goto('/services');
+  const serviceImage = page.locator('.service-details .service-art img').first();
+  await expect(serviceImage).toHaveAttribute('src', '/images/burgundy-birthday-dinner.jpg');
+  await expect.poll(() => serviceImage.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await page.goto('/plan-your-event');
   await page.getByText('Dinner', { exact: true }).click();
   const next = page.getByRole('button', { name: 'Continue →', exact: true });
