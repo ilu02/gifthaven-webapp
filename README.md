@@ -670,7 +670,8 @@ Google grant where possible, deletes the Vault secret, stops future synchronizat
 and leaves historical Google events intact. Reconnect and reselect the calendar if
 access expires. Test connection, time zone, reminders, create/update/cancel, duplicate
 prevention, and non-admin denial on staging before treating the integration as live.
-No Google credentials or live Google Calendar verification are included in source.
+No Google credentials are included in source. The staging acceptance results below
+describe live tests; they do not imply production deployment.
 
 ### Google Calendar staging status (6 October 2026)
 
@@ -693,29 +694,45 @@ are stored in staging Edge Function secrets; the initial secret was rotated and
 disabled. The staging `GOOGLE_REDIRECT_URI`, `PUBLIC_SITE_URL`, and
 `PUBLIC_SITE_ORIGIN` secret digests match the callback and hosted preview origin.
 The approved test account completed the OAuth callback; one connection and its
-Vault refresh-token reference are present in staging. No writable calendar has
-been selected and automatic sync is off, so real Calendar event synchronization
-is **not verified**. Testing-mode Google refresh tokens
+Vault refresh-token reference are present in staging. A separate writable
+`GiftHeaven Staging` calendar was created with the Lusaka time zone, selected in
+GiftHeaven, and automatic sync enabled. The admin UI reported that Test connection
+worked. Testing-mode Google refresh tokens
 for these Calendar scopes may expire after seven days; reconnection or an
 appropriately verified production OAuth app will be needed for sustained use.
 
 The server-only Cron secret is configured in the Edge Function environment and
 Supabase Vault. A five-minute
-`giftheaven-google-calendar-staging` job calls the function; it remains idle
-until a calendar is connected and automatic sync is enabled. Its first call
+`giftheaven-google-calendar-staging` job calls the function. Its first call
 revealed a missing server-role grant in the staging Data API; the tracked
 `google_calendar_server_grants` migration fixed that. The next scheduled call
 returned HTTP 200 with zero work, confirming transport and shared-secret
 authentication. `pg_net` was then moved into the `extensions` schema after
 confirming its request queue was empty; another authenticated call returned 200.
-Real queued-event processing remains untested.
-An authenticated staging admin must select a writable business calendar and enable
-automatic sync. Verify the scheduled job processes both `PENDING` and
-`FAILED` rows, then run the real booking create/update/cancel and reminder
-acceptance tests. The
-feature preview now builds successfully on Vercel after the commit author was
-changed to the `ilu02` GitHub private email. Scoped Vercel team API calls still
-return 403, and the protected hosted UI has not been checked. Supabase's
-leaked-password protection is unavailable on this project's Free plan; use long,
-unique admin passwords and MFA until an upgrade makes it available. Do not use this feature in
-production until those checks pass.
+Live staging checks used an existing synthetic confirmed dinner, reference
+`GH-E-2026-000002`. Bulk sync created one Google event in the separate calendar,
+and a second bulk sync reported zero new events. The Google event had the expected
+title, date, venue, and 1-week, 1-day, and 2-hour reminders. Changing its time and
+venue, moving its date, and cancelling it updated the same Google event ID; the
+cancelled title was clearly marked. The fixture and Google event were restored to
+their original confirmed, all-day 24 December details. Its mapping is `SYNCED`
+with no error. The scheduled worker processed a queued update, a cancellation,
+and a synthetic `FAILED` mapping that it retried successfully. The Google Calendar
+account UI was displaying UTC during the timed test, so the 18:00 Lusaka booking
+appeared there as 16:00 UTC. This was a display conversion, not a stored time shift.
+
+Anonymous Calendar admin calls returned 403; an unsigned Cron call returned 401;
+a foreign origin received no CORS allow-origin header. Database role checks denied
+anonymous access to Calendar connection data and prevented a synthetic non-admin
+from reading or updating connection, sync, or audit rows. The Vault reference
+column was not directly selectable even by the simulated admin database role.
+These checks do not replace a live authenticated non-admin HTTP test of every
+Calendar action. A fresh enquiry progressing through quotation acceptance,
+disconnect/reconnect, and an actual Google outage/recovery have not yet been
+tested end to end. Keep the integration on staging until those checks pass. The
+feature preview builds on Vercel, and the authenticated admin used its integration
+page to select the calendar, test the connection, and run bulk sync. Scoped Vercel
+team API calls still return 403. Supabase's leaked-password protection is
+unavailable on this project's Free plan; use long, unique admin passwords and MFA
+until an upgrade makes it available. Do not use this integration in production
+until the remaining acceptance checks pass.

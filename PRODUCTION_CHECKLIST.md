@@ -87,23 +87,25 @@ See [HOSTED_STAGING_SIGNOFF.md](HOSTED_STAGING_SIGNOFF.md) for access recovery a
 - [ ] Configure an error monitoring provider and alert destination. No DSN or provider is included in source.
 - [ ] Check Edge Function errors, Auth failures, and email delivery logs after launch.
 
-## Google Calendar (STAGING SETUP INCOMPLETE, checked 4 October 2026)
+## Google Calendar (STAGING PARTIALLY VERIFIED, checked 6 October 2026)
 
 - **PASS:** Staging Calendar and three follow-up scheduler/server-grant migrations are applied with tracked versions; Calendar tables have RLS. `pg_net` is in the `extensions` schema.
 - **PASS:** `google-calendar` and `google-calendar-callback` are deployed to staging; anonymous admin action and unsigned Cron requests are rejected.
 - **PASS:** Foreign-origin CORS preflight receives no allow-origin header.
-- **PASS:** The Calendar feature branch preview builds on Vercel after using the GitHub-account-associated commit email. The deployed preview still needs protected UI acceptance; scoped Vercel team API requests return 403.
-- **PASS:** The five-minute staging reconciliation job uses a shared secret held by the Edge Function environment and Supabase Vault. After the server-role grant migration, a scheduled call returned HTTP 200 with zero work. Verify actual queued-event processing after OAuth connection.
-- **NOT CONFIGURED:** Staging Google OAuth credentials, Google account connection, and selected calendar.
-- **BLOCKED:** Live event creation, update, cancellation, reminders, retry, and disconnect acceptance await Google OAuth and a hosted frontend.
+- **PASS:** The Calendar feature branch preview builds on Vercel. An authenticated admin used the hosted integrations UI for OAuth connection, calendar selection, connection test, and bulk sync. Scoped Vercel team API requests still return 403.
+- **PASS:** Staging has a separate Google Cloud project, enabled Calendar API, Testing-mode OAuth client, connected approved test account, and selected `GiftHeaven Staging` calendar. Credentials remain in server-side secrets and refresh-token reference in Vault. The initial OAuth client secret was rotated and disabled.
+- **PASS:** The five-minute staging reconciliation job uses a shared secret held by the Edge Function environment and Supabase Vault. It processed queued update and cancellation work and retried a synthetic `FAILED` row. The restored synthetic event is `SYNCED` with no error.
+- **PASS:** Existing synthetic confirmed booking created one Google event with expected title, date, venue, and reminders. Repeated bulk sync created no duplicate. Time/venue/date changes and cancellation used the same Google event ID, and the fixture was restored to its original confirmed state.
+- **PASS:** Database role checks deny anonymous Calendar connection access and deny a synthetic non-admin reading or changing connection, sync, or audit rows. Anonymous Calendar admin HTTP calls return 403; unsigned Cron returns 401.
+- **BLOCKED:** A fresh enquiry through quotation acceptance has not yet been verified as the primary trigger. Live authenticated non-admin HTTP calls to every Calendar action, disconnect/reconnect, and actual Google outage/recovery remain unverified. Do not deploy this integration to production yet.
 - **BLOCKED:** Supabase security advisor still reports leaked-password protection disabled. The GiftHeaven organization is on the Free plan, which does not offer this feature. Use strong unique admin passwords and MFA; consider a Pro upgrade before production.
 
 - [ ] Enable Google Calendar API and complete the production OAuth consent configuration.
 - [ ] Register the exact production `google-calendar-callback` redirect URI in Google Cloud.
-- [ ] Apply the calendar migration and deploy both Google Calendar Edge Functions to staging first.
+- [x] Apply the calendar migration and deploy both Google Calendar Edge Functions to staging first.
 - [ ] Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_CALENDAR_CRON_SECRET`, `PUBLIC_SITE_URL`, and `PUBLIC_SITE_ORIGIN` as server-only secrets in each environment.
-- [ ] Configure a Supabase Cron call with the cron secret stored in Vault; confirm queued changes process while the website is closed.
-- [ ] Connect the business Google account and select one writable primary calendar.
-- [ ] Test confirmed booking creation, date/time/venue update, stable Google event ID on retry, cancellation marking, and reminders in Africa/Lusaka.
+- [x] Configure a Supabase Cron call with the cron secret stored in Vault; confirm queued changes process while the website is closed.
+- [x] Connect the staging Google account and select one writable test calendar.
+- [x] Test sync of an existing synthetic confirmed booking, date/time/venue update, stable Google event ID, cancellation marking, and reminders in Africa/Lusaka.
 - [ ] Test anonymous and non-admin rejection for calendar admin actions and ensure no OAuth token appears in browser responses or storage.
 - [ ] Test disconnect and reconnection; confirm historical calendar events remain.
