@@ -27,10 +27,10 @@ production has not been deployed.
 | Production Supabase schema/functions | BLOCKED | Read-only audit: `skcoyeudhwcxjmufheje` is healthy but has only the first 3 of 15 migrations and 2 of 6 functions. The remaining 12 migrations and four functions require a backup, dry run, staged rollout, and verification. No production changes made. |
 | Production RLS/storage | PARTIAL | All 11 existing public tables have RLS. Policy metadata gates private enquiries, notes, quotations, and inspiration reads on `private.is_admin()`; public inspiration upload uses `private.can_upload_inspiration()`. `event-inspiration` is private and `gallery` is public. Live anonymous/non-admin checks and all pending-table policies remain unverified. |
 | Production Security Advisor | BLOCKED | The old `public.rls_auto_enable()` is still callable by anon and authenticated users; its tracked restriction migration is pending. Three quotation SECURITY DEFINER warnings require the existing tested admin guards. Leaked-password protection is disabled. |
-| Production frontend config, Auth, domain, admin | BLOCKED | Vercel team settings, site URL, Auth redirects, business data, and production admin flow are not verified. Production untouched. |
+| Production frontend config, Auth, domain, admin | BLOCKED | Vercel team settings are inaccessible. Production Supabase Auth Site URL is still `http://localhost:3000` with no allowed redirects; choose a reachable HTTPS host, configure exact URLs, and test admin recovery/login. Business data and production admin flow remain unverified. |
 | Production deployment/smoke/security | BLOCKED | `main` remains at the initial-project commit `0cca248`. GitHub's only Production deployment record was blocked on 29 September; no successful production release of the current app is verified. |
 | Monitoring | NOT CONFIGURED | Provider and alert destination still required. |
-| Backups, restore rehearsal, abuse controls, real content | BLOCKED | Operational readiness must be verified before broad launch; no schedule or protection claimed. |
+| Backups, restore rehearsal, abuse controls, real content | BLOCKED | Production Supabase Dashboard explicitly says its Free plan has no project backups. Take and validate a secure manual database export, with a separate Storage-object plan, before touching the 12 pending migrations. Abuse controls and owner-approved content also remain. |
 
 See [HOSTED_STAGING_SIGNOFF.md](HOSTED_STAGING_SIGNOFF.md) for historical hosted checks
 and [README.md](README.md#deployment-and-remaining-work) for rollback limitations.
@@ -78,6 +78,7 @@ and [README.md](README.md#deployment-and-remaining-work) for rollback limitation
 
 ## Auth, domain and security
 
+- [x] Inspect production Auth URL configuration: Site URL is `http://localhost:3000` and the redirect allowlist is empty (8 October 2026). No change was made.
 - [ ] Apply the tracked `restrict_rls_auto_enable` migration before release; the production Security Advisor currently flags its public execute permission. Re-run the advisor and live anonymous test afterward.
 - [ ] Connect a domain only after ownership is confirmed; enable HTTPS.
 - [ ] Set Supabase Auth Site URL to production HTTPS origin and allow the local development and production callback URLs.
@@ -95,7 +96,9 @@ and [README.md](README.md#deployment-and-remaining-work) for rollback limitation
 
 ## Backups and monitoring
 
-- [ ] Confirm the actual Supabase plan's database backup schedule and retention in the dashboard. Do not assume backups are enabled.
+- [x] Check the production Supabase Backups page: its Free plan does **not** include project backups (8 October 2026).
+- [ ] Create a manual logical backup with the Supabase CLI or `pg_dump`, including data, before any production migration. The CLI's default `db dump` is schema-only; use its explicit data option as well. Store exports securely outside Git and verify that they can be restored.
+- [ ] Plan a separate export of Storage objects; database dumps contain Storage metadata, not object contents.
 - [ ] Schedule and test a restore in a separate project. Export data securely if the plan or retention policy requires it; protect exports as customer data.
 - [ ] Configure an error monitoring provider and alert destination. No DSN or provider is included in source.
 - [ ] Check Edge Function errors, Auth failures, and email delivery logs after launch.

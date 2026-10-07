@@ -10,7 +10,7 @@ This is a **manual quotation workflow**, not instant booking or online checkout.
 
 **Production has not been deployed or accepted.** A preview build and local tests do not prove production readiness. Staging Supabase is `kuyhrfmccocfikogxvvi`; the separate production-designated project is `skcoyeudhwcxjmufheje`. Use synthetic records only in staging. See [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md) for current deployment gates and manual checks; recheck each result before release.
 
-The read-only production audit on 8 October found only 3 of 15 migrations and 2 of 6 Edge Functions applied. All 11 existing public tables have RLS and the inspiration bucket is private, but the production Security Advisor still flags the old publicly callable `rls_auto_enable()` helper. Production migrations, functions, Auth settings, and the frontend must not be promoted until the release gates pass.
+The read-only production audit on 8 October found only 3 of 15 migrations and 2 of 6 Edge Functions applied. All 11 existing public tables have RLS and the inspiration bucket is private, but the production Security Advisor still flags the old publicly callable `rls_auto_enable()` helper. The production Auth Site URL is still `http://localhost:3000` with no allowed redirects, and the Free plan has no scheduled project backups. Production migrations, functions, Auth settings, and the frontend must not be promoted until the release gates pass.
 
 ## Stack and layout
 
