@@ -18,7 +18,7 @@ Supabase reports the GiftHeaven organization is on the Free plan. [Leaked-passwo
 
 ### Environment separation and release order
 
-Set `VITE_SUPABASE_URL`, the matching browser-safe `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` separately for staging and production. Verify the actual deployed bundle targets the intended project. `VITE_SITE_URL` must be the canonical HTTPS origin used by copied tracking/quotation links. Never expose server credentials through Vite.
+Set `VITE_SUPABASE_URL`, the matching browser-safe `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` separately for staging and production. Verify the actual deployed bundle targets the intended project. `VITE_SITE_URL` must be the canonical HTTPS origin used by copied tracking/quotation links. Never expose server credentials through Vite. Edge Functions accept the exact HTTPS origin in `PUBLIC_SITE_ORIGIN` and, when needed for protected staging previews, additional exact HTTPS origins in the comma-separated `PUBLIC_SITE_ORIGINS` secret. Update that allowlist when Vercel creates a new immutable preview URL; it does not authorize requests by itself.
 
 Supabase Auth Site URL and redirect allowlist must match each environment's frontend origin. Keep local development redirects explicit and avoid broad production wildcards. Set Edge Function `PUBLIC_SITE_ORIGIN` for browser CORS and `PUBLIC_SITE_URL` for email links independently. Email secrets (`RESEND_API_KEY`, `CUSTOMER_UPDATE_EMAIL_FROM`) remain server-only. The platform supplies each project's own service-role credential to its functions.
 

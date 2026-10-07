@@ -11,5 +11,7 @@ import './styles/admin.css';
 import './styles/quotation.css';
 import './styles/tracking.css';
 import './styles/account-menu.css';
+import './styles/public-polish.css';
+import './styles/admin-polish.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><ConfigurationGate><BrowserRouter><AuthProvider><BusinessSettingsProvider><App /></BusinessSettingsProvider></AuthProvider></BrowserRouter></ConfigurationGate></ErrorBoundary></React.StrictMode>);

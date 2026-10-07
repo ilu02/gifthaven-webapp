@@ -4,6 +4,7 @@ import { createTrackingHandler, safeTrackingData } from '../../supabase/function
 import { createSendUpdateHandler, publicSiteOrigin } from '../../supabase/functions/send-customer-update/handler.ts';
 import type { NotificationDependencies, NotificationDetails } from '../../supabase/functions/send-customer-update/handler.ts';
 import { customerStatus, trackingTimeline, quotationLabel } from '../../supabase/functions/_shared/tracking.ts';
+import { allowedSiteOrigins } from '../../supabase/functions/_shared/http.ts';
 
 // Synthetic fixtures only. No live enquiry, access token or provider credential.
 const token = '1'.repeat(64);
@@ -63,6 +64,15 @@ test('tracking HTTP boundary supports CORS but disallows GET/body abuse', async 
   assert.equal((await handler(new Request('https://example.test'))).status, 405);
   assert.equal((await handler(request({ token, padding: 'a'.repeat(5000) }))).status, 400);
   assert.equal((await handler(new Request('https://example.test', { method: 'POST', body: '{' }))).status, 400);
+});
+
+test('configured preview origins are exact and do not grant foreign CORS', () => {
+  const allowed = allowedSiteOrigins('https://giftheaven.example', 'https://preview-one.vercel.app, https://preview-two.vercel.app');
+  assert.equal(allowed.has('https://preview-one.vercel.app'), true);
+  assert.equal(allowed.has('https://preview-two.vercel.app'), true);
+  assert.equal(allowed.has('https://preview-one.vercel.app.evil.test'), false);
+  assert.equal(allowed.has('https://foreign.test'), false);
+  assert.equal(allowed.has('http://preview-one.vercel.app'), false);
 });
 
 test('status mapping never invents quotation acceptance, payment or skipped history', () => {

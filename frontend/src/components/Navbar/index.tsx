@@ -23,7 +23,7 @@ export default function Navbar() {
     <Wordmark />
     <button ref={toggle} className="menu-toggle icon-button" aria-expanded={open} aria-controls="main-nav" aria-label={open ? 'Close navigation' : 'Open navigation'} onClick={() => setOpen(!open)}><MenuIcon open={open} /></button>
     <nav className={`nav ${open ? 'open' : ''}`} id="main-nav" aria-label="Main navigation">
-      <NavLink to="/" end>Home</NavLink><NavLink to="/services">Services</NavLink><NavLink to="/gallery">Our Work</NavLink><NavLink to="/about">About</NavLink><NavLink to="/contact">Contact</NavLink>
+      <NavLink to="/" end>Home</NavLink><NavLink to="/services">Services</NavLink><NavLink to="/gallery">Gallery</NavLink><NavLink to="/about">About</NavLink><NavLink to="/contact">Contact</NavLink>
       <NavLink className="button small" to="/plan-your-event">Plan Your Event <ArrowIcon /></NavLink>
     </nav>
     <AccountMenu variant="public" />

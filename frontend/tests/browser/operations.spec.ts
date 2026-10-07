@@ -268,8 +268,10 @@ test('admin can choose, test, sync and disconnect a business calendar on mobile'
   await expect(page.getByText('Google Calendar connection is working.')).toBeVisible();
   await page.getByRole('button', { name: 'Sync upcoming events' }).click();
   await expect(page.getByText(/1 upcoming events synchronized/)).toBeVisible();
-  page.once('dialog', dialog => void dialog.accept());
   await page.getByRole('button', { name: 'Disconnect' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Disconnect Google Calendar?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Disconnect calendar' }).click();
   await expect(page.getByText('Not connected')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
