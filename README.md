@@ -607,6 +607,132 @@ Before releasing, apply the migration to staging, inspect customer matching on s
 fixtures, and rerun authenticated/anonymous/non-admin checks against Supabase itself.
 Verify PostgREST exposes the two new invoker views and checklist RPC. Then run the hosted
 CRM/task/supplier flows, inspiration access, quotation acceptance and tracking regression.
-No new Edge Function deployment is needed. Do not drop CRM tables as a casual rollback;
+The CRM portion alone needs no new Edge Function. Do not drop CRM tables as a casual rollback;
 retain operational records and restore a tested backup only with a deliberate recovery
 plan. Payments/receipts remain outside this phase; email still requires provider setup.
+
+## Google Calendar integration (feature branch)
+
+The optional business-calendar integration uses one primary connection. An admin visits
+`/admin/settings/integrations`, connects a Google account, selects a writable calendar,
+and enables automatic sync. Quotation acceptance already changes an enquiry to
+`CONFIRMED` in PostgreSQL. The new migration queues that booking for synchronization
+without making Google availability part of the customer transaction. Later changes to
+date, time, venue, location, guest count, or booking status queue an update. The
+server function uses a stable Google event ID and updates the existing event on retry.
+Cancelled bookings keep their existing Google event with a `CANCELLED` title. Completed
+events remain on the calendar. If no start time exists, the event is all day. A start
+time without an end uses the configured duration (initially 180 minutes); the business
+timezone defaults to `Africa/Lusaka`. Popup reminders default to 7 days, 1 day, and
+2 hours before the event. Checklist tasks are not synchronized.
+
+The integration requires these **server-only** Supabase Edge Function secrets:
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`,
+`GOOGLE_CALENDAR_CRON_SECRET`, `PUBLIC_SITE_URL`, and `PUBLIC_SITE_ORIGIN`.
+The hosted Supabase runtime supplies its URL and service-role key. See
+`supabase/functions/.env.example` for placeholders; none belong in Vite variables.
+The Google refresh token is encrypted in Supabase Vault. The browser can read only
+admin-gated connection metadata and sync status. Access tokens and refresh tokens
+never appear in browser responses. Admin mutations recheck the Supabase JWT and
+`profiles.role` inside the Edge Function.
+
+To configure staging, create a Google Cloud project, enable the Google Calendar API,
+configure an OAuth consent screen and web application credentials, then authorize
+`https://<staging-project-ref>.supabase.co/functions/v1/google-calendar-callback`
+as an exact redirect URI. Set the six secrets above in the **staging** Supabase project,
+with the redirect URI matching Google Cloud exactly and `PUBLIC_SITE_URL` set to the
+hosted staging origin. Deploy `google-calendar` and `google-calendar-callback` after
+applying `20261004060859_google_calendar_sync.sql`. Repeat with separate credentials,
+redirect URI, secrets, and business account for production. For local development,
+register the local Supabase callback URI separately and use local function secrets;
+Google permits localhost HTTP for development only. Google OAuth consent verification
+may be required before broad use. [Google's web-server OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server)
+and [Calendar scope guide](https://developers.google.com/workspace/calendar/api/auth)
+describe the current consent and scope requirements.
+
+Automatic sync requires a **server-side recurring call** to `google-calendar` with
+JSON `{"action":"cron"}` and the `x-calendar-cron-secret` header. Configure this in
+Supabase Cron, storing that header value in Vault, at a suitable interval such as
+every five minutes. The function processes a bounded queue of 25 pending or failed
+bookings per run; failures also remain visible for manual retry. Without this Cron job, only the admin
+`Sync now` and `Sync upcoming events` actions run. Bulk sync processes up to ten
+upcoming unsynchronized bookings per click and reports how many remain. Do not put the cron secret in a
+browser, cron URL, or Git. The Edge Function has JWT gateway verification disabled
+because its cron action uses this separate secret; every admin action validates the
+Supabase user and admin role in the handler. The callback consumes a one-time,
+10-minute OAuth state and PKCE verifier before storing the refresh token in Vault.
+
+Changing the selected calendar queues existing bookings for migration. The server
+marks an old event `MOVED` before creating the booking on the new calendar. If the
+connected Google account no longer has access to the old calendar, migration fails
+and an admin must resolve that old event in Google before retrying. Disconnect revokes the
+Google grant where possible, deletes the Vault secret, stops future synchronization,
+and leaves historical Google events intact. Reconnect and reselect the calendar if
+access expires. Test connection, time zone, reminders, create/update/cancel, duplicate
+prevention, and non-admin denial on staging before treating the integration as live.
+No Google credentials are included in source. The staging acceptance results below
+describe live tests; they do not imply production deployment.
+
+### Google Calendar staging status (6 October 2026)
+
+The staging project is `kuyhrfmccocfikogxvvi`. Its exact OAuth redirect URI is
+`https://kuyhrfmccocfikogxvvi.supabase.co/functions/v1/google-calendar-callback`.
+The event-operations and Calendar migrations are applied with the tracked versions
+`20261003180950` and `20261004060859`, followed by the scheduler-extension,
+server-role grant, and pg_net schema correction migrations dated 5 October 2026.
+Both Calendar Edge Functions are deployed.
+The pre-credential checks returned 403 for unauthenticated admin actions and 401
+for Cron without its secret; the callback returned 503 while Google configuration
+was absent. A foreign web origin was not granted CORS. These checks proved endpoint
+rejection, not a completed Google sync.
+
+Staging now has a dedicated Google Cloud project, `GiftHeaven Calendar Staging`
+(`giftheaven-calendar-staging`), with the Calendar API enabled. Its external OAuth
+app remains in Testing with one approved test user. The web client has only the
+staging Supabase callback above. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+are stored in staging Edge Function secrets; the initial secret was rotated and
+disabled. The staging `GOOGLE_REDIRECT_URI`, `PUBLIC_SITE_URL`, and
+`PUBLIC_SITE_ORIGIN` secret digests match the callback and hosted preview origin.
+The approved test account completed the OAuth callback; one connection and its
+Vault refresh-token reference are present in staging. A separate writable
+`GiftHeaven Staging` calendar was created with the Lusaka time zone, selected in
+GiftHeaven, and automatic sync enabled. The admin UI reported that Test connection
+worked. Testing-mode Google refresh tokens
+for these Calendar scopes may expire after seven days; reconnection or an
+appropriately verified production OAuth app will be needed for sustained use.
+
+The server-only Cron secret is configured in the Edge Function environment and
+Supabase Vault. A five-minute
+`giftheaven-google-calendar-staging` job calls the function. Its first call
+revealed a missing server-role grant in the staging Data API; the tracked
+`google_calendar_server_grants` migration fixed that. The next scheduled call
+returned HTTP 200 with zero work, confirming transport and shared-secret
+authentication. `pg_net` was then moved into the `extensions` schema after
+confirming its request queue was empty; another authenticated call returned 200.
+Live staging checks used an existing synthetic confirmed dinner, reference
+`GH-E-2026-000002`. Bulk sync created one Google event in the separate calendar,
+and a second bulk sync reported zero new events. The Google event had the expected
+title, date, venue, and 1-week, 1-day, and 2-hour reminders. Changing its time and
+venue, moving its date, and cancelling it updated the same Google event ID; the
+cancelled title was clearly marked. The fixture and Google event were restored to
+their original confirmed, all-day 24 December details. Its mapping is `SYNCED`
+with no error. The scheduled worker processed a queued update, a cancellation,
+and a synthetic `FAILED` mapping that it retried successfully. The Google Calendar
+account UI was displaying UTC during the timed test, so the 18:00 Lusaka booking
+appeared there as 16:00 UTC. This was a display conversion, not a stored time shift.
+
+Anonymous Calendar admin calls returned 403; an unsigned Cron call returned 401;
+a foreign origin received no CORS allow-origin header. Database role checks denied
+anonymous access to Calendar connection data and prevented a synthetic non-admin
+from reading or updating connection, sync, or audit rows. The Vault reference
+column was not directly selectable even by the simulated admin database role.
+These checks do not replace a live authenticated non-admin HTTP test of every
+Calendar action. A fresh enquiry progressing through quotation acceptance,
+disconnect/reconnect, and an actual Google outage/recovery have not yet been
+tested end to end. Keep the integration on staging until those checks pass. The
+feature preview builds on Vercel, and the authenticated admin used its integration
+page to select the calendar, test the connection, and run bulk sync. Scoped Vercel
+team API calls still return 403. Supabase's leaked-password protection is
+unavailable on this project's Free plan; use long, unique admin passwords and MFA
+until an upgrade makes it available. Do not use this integration in production
+until the remaining acceptance checks pass.

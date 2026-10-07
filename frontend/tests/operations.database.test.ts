@@ -14,9 +14,23 @@ test('Phase 7 migrations and admin-only operations in PostgreSQL', async (t) => 
  create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;`);
   const dir = new URL('../../supabase/migrations/', import.meta.url);
   const files = (await readdir(dir))
-    .filter((f) => f.endsWith('.sql') && !f.includes('restrict_rls_auto_enable'))
+    .filter((f) => f.endsWith('.sql') && !f.includes('restrict_rls_auto_enable')
+      // pg_cron and pg_net are hosted Supabase extensions unavailable in PGlite.
+      && !f.includes('google_calendar_scheduler_extensions')
+      && !f.includes('relocate_calendar_pg_net'))
     .sort();
   for (const f of files) {
+    if (f.includes('google_calendar_sync')) {
+      // PGlite lacks Supabase Vault. Stub only its SQL surface so the schema,
+      // trigger, and policy migration still run in real PostgreSQL.
+      await db.exec(`create schema vault;create table vault.secrets(id uuid primary key default gen_random_uuid(),secret text);
+        create view vault.decrypted_secrets as select id,secret decrypted_secret from vault.secrets;
+        create function vault.create_secret(value text) returns uuid language plpgsql as $$declare result uuid;
+          begin insert into vault.secrets(secret) values(value) returning id into result;return result;end$$;`);
+      const sql = await readFile(new URL(f, dir), 'utf8');
+      await db.exec(sql.replace('create extension if not exists supabase_vault with schema vault;', ''));
+      continue;
+    }
     if (f.includes('event_operations_crm'))
       await db.exec(`insert into public.enquiries(customer_name,email,phone,event_type,event_date,location,created_at,updated_at) values
    ('Synthetic First','TEST@example.test','0971234567','Dinner','2099-01-01','Test venue','2025-01-01','2025-01-02'),
@@ -42,6 +56,10 @@ test('Phase 7 migrations and admin-only operations in PostgreSQL', async (t) => 
     'event_suppliers',
     'event_requirements',
     'checklist_templates',
+    'google_calendar_connections',
+    'google_oauth_states',
+    'event_calendar_syncs',
+    'google_calendar_audit',
   ];
   let eventId = '',
     customerId = '',
@@ -97,6 +115,7 @@ test('Phase 7 migrations and admin-only operations in PostgreSQL', async (t) => 
       assert.equal(rows.length, tables.length);
       assert.ok(rows.every((r) => r.relrowsecurity));
       await role('anon');
+      assert.equal((await query('select business_timezone,calendar_reminders_minutes from public.business_settings')).length, 1);
       for (const table of [...tables, 'customer_summaries', 'event_task_summaries'])
         await assert.rejects(db.query(`select * from public.${table}`), /permission denied/);
       await assert.rejects(
@@ -108,7 +127,11 @@ test('Phase 7 migrations and admin-only operations in PostgreSQL', async (t) => 
       'non-admin cannot read or mutate CRM, tasks, suppliers, costs, requirements or templates',
       async () => {
         await role('authenticated', other);
-        for (const table of [...tables, 'customer_summaries', 'event_task_summaries'])
+        for (const table of [...tables.filter(table => !table.startsWith('google_') && table !== 'event_calendar_syncs'), 'customer_summaries', 'event_task_summaries'])
+          assert.equal((await query(`select * from public.${table}`)).length, 0);
+        for (const table of ['google_calendar_connections', 'google_oauth_states'])
+          await assert.rejects(db.query(`select * from public.${table}`), /permission denied/);
+        for (const table of ['event_calendar_syncs','google_calendar_audit'])
           assert.equal((await query(`select * from public.${table}`)).length, 0);
         const inputs = [
           ['customers', 'full_name', "'Blocked customer'"],
@@ -121,7 +144,7 @@ test('Phase 7 migrations and admin-only operations in PostgreSQL', async (t) => 
         ];
         for (const [table, cols, values] of inputs)
           await assert.rejects(db.query(`insert into public.${table}(${cols}) values(${values})`));
-        for (const table of tables)
+        for (const table of tables.filter(table => !table.startsWith('google_') && table !== 'event_calendar_syncs'))
           assert.equal((await query(`delete from public.${table} returning id`)).length, 0);
         assert.equal(
           (await query("update public.enquiries set operational_status='READY' returning id")).length,
@@ -136,6 +159,12 @@ test('Phase 7 migrations and admin-only operations in PostgreSQL', async (t) => 
     await t.test('admin notes, tasks, assignments, suppliers and requirements work', async () => {
       await role('authenticated', admin);
       await db.query("update public.enquiries set status='CONFIRMED' where id=$1", [eventId]);
+      const queued = await query<{ sync_status: string }>('select sync_status from public.event_calendar_syncs where enquiry_id=$1', [eventId]);
+      assert.equal(queued.length, 1);
+      assert.equal(queued[0].sync_status, 'PENDING');
+      await db.query("update public.enquiries set event_date='2099-01-10' where id=$1", [eventId]);
+      assert.equal((await query('select id from public.event_calendar_syncs where enquiry_id=$1', [eventId])).length, 1);
+      await assert.rejects(db.query("select public.calendar_vault_secret('00000000-0000-4000-8000-000000000001')"), /permission denied/);
       await db.query("insert into public.customer_notes(customer_id,note) values($1,'PRIVATE CRM NOTE')", [
         customerId,
       ]);

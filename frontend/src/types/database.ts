@@ -26,6 +26,7 @@ export interface Enquiry {
   custom_event_type: string | null;
   event_date: string;
   event_time: string | null;
+  event_end_time: string | null;
   location: string;
   venue_name: string | null;
   venue_type: string | null;

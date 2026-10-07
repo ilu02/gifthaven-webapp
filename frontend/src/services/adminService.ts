@@ -1,7 +1,7 @@
 import { getSupabase } from '../lib/supabase';
 import type { DashboardStats, Enquiry, EnquiryStatus, InspirationImage, Service } from '../types/database';
 
-const enquiryFields = 'id,customer_id,operational_status,completed_at,customer_name,email,phone,whatsapp,event_type,custom_event_type,event_date,event_time,location,venue_name,venue_type,guest_count,budget,style,custom_style,colours,notes,status,created_at,updated_at';
+const enquiryFields = 'id,customer_id,operational_status,completed_at,customer_name,email,phone,whatsapp,event_type,custom_event_type,event_date,event_time,event_end_time,location,venue_name,venue_type,guest_count,budget,style,custom_style,colours,notes,status,created_at,updated_at';
 const serviceFields = 'id,name,slug,description,image_url,active,display_order,created_at,updated_at';
 
 function client() {
@@ -56,6 +56,12 @@ export async function getEnquiryById(id: string): Promise<{
 export async function updateEnquiryStatus(id: string, status: EnquiryStatus): Promise<Enquiry> {
   const { data, error } = await client().from('enquiries').update({ status }).eq('id', id).select(enquiryFields).single();
   if (error || !data) throw new Error('Unable to update status. Please try again.');
+  return data as Enquiry;
+}
+
+export async function updateEventSchedule(id: string, values: Pick<Enquiry, 'event_date' | 'event_time' | 'event_end_time' | 'venue_name' | 'location' | 'guest_count'>): Promise<Enquiry> {
+  const { data, error } = await client().from('enquiries').update(values).eq('id', id).select(enquiryFields).single();
+  if (error || !data) throw new Error('Unable to update event schedule.');
   return data as Enquiry;
 }
 

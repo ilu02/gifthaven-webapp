@@ -6,7 +6,7 @@ import type { AdminQuotationDetail, DraftQuotationInput, PublicQuotation, Quotat
 
 const quoteFields = 'id,enquiry_id,quote_number,status,currency,subtotal,discount_amount,tax_amount,total,customer_note,terms,valid_until,public_token,created_by,created_at,updated_at,sent_at,viewed_at,accepted_at,declined_at';
 const itemFields = 'id,quotation_id,description,quantity,unit_price,line_total,sort_order,created_at,updated_at';
-const enquiryFields = 'id,customer_id,operational_status,completed_at,customer_name,email,phone,whatsapp,event_type,custom_event_type,event_date,event_time,location,venue_name,venue_type,guest_count,budget,style,custom_style,colours,notes,status,created_at,updated_at';
+const enquiryFields = 'id,customer_id,operational_status,completed_at,customer_name,email,phone,whatsapp,event_type,custom_event_type,event_date,event_time,event_end_time,location,venue_name,venue_type,guest_count,budget,style,custom_style,colours,notes,status,created_at,updated_at';
 function client() { const supabase = getSupabase(); if (!supabase) throw new Error('Quotation service is unavailable.'); return supabase; }
 
 export async function getQuotationByEnquiry(enquiryId: string): Promise<Quotation | null> {

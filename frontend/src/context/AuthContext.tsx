@@ -48,9 +48,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const supabase = getSupabase();
     if (!supabase) { setLoading(false); return; }
     let active = true;
-    // Supabase emits INITIAL_SESSION; defer the profile request outside its auth callback.
+    // Supabase holds an auth lock while notifying subscribers. A microtask can run
+    // before that lock is released and deadlock a query using the same client.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      queueMicrotask(() => { if (active) void syncSession(nextSession); });
+      setTimeout(() => { if (active) void syncSession(nextSession); }, 0);
     });
     return () => { active = false; request.current += 1; subscription.unsubscribe(); };
   }, [syncSession]);
