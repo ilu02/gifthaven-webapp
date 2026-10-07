@@ -284,6 +284,7 @@ test('public routes and enquiry submission retain working flow with tracking suc
   await page.goto('/services');
   const serviceImage = page.locator('.service-details .service-art img').first();
   await expect(serviceImage).toHaveAttribute('src', '/images/burgundy-birthday-dinner.jpg');
+  await serviceImage.scrollIntoViewIfNeeded();
   await expect.poll(() => serviceImage.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await page.goto('/plan-your-event');
   await page.getByText('Dinner', { exact: true }).click();
