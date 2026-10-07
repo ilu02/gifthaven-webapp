@@ -25,10 +25,10 @@ production has not been deployed.
 | WhatsApp UI/open verification | PASS (prior preview) | Generated public links and prefilled messages were checked on the earlier preview; no delivery was claimed. Recheck on the merge-commit preview. |
 | Merge and post-merge staging | PARTIAL | PRs #11 and #10 are merged. Vercel reports the `develop` preview ready; post-merge browser smoke is blocked. |
 | Production Supabase schema/functions | BLOCKED | Read-only audit: `skcoyeudhwcxjmufheje` is healthy but has only the first 3 of 15 migrations and 2 of 6 functions. The remaining 12 migrations and four functions require a backup, dry run, staged rollout, and verification. No production changes made. |
-| Production RLS/storage | PARTIAL | All 11 existing public tables have RLS. `event-inspiration` is private and `gallery` is public. New tables and policies do not exist until migration. |
+| Production RLS/storage | PARTIAL | All 11 existing public tables have RLS. Policy metadata gates private enquiries, notes, quotations, and inspiration reads on `private.is_admin()`; public inspiration upload uses `private.can_upload_inspiration()`. `event-inspiration` is private and `gallery` is public. Live anonymous/non-admin checks and all pending-table policies remain unverified. |
 | Production Security Advisor | BLOCKED | The old `public.rls_auto_enable()` is still callable by anon and authenticated users; its tracked restriction migration is pending. Three quotation SECURITY DEFINER warnings require the existing tested admin guards. Leaked-password protection is disabled. |
 | Production frontend config, Auth, domain, admin | BLOCKED | Vercel team settings, site URL, Auth redirects, business data, and production admin flow are not verified. Production untouched. |
-| Production deployment/smoke/security | BLOCKED | No approved deployment or production URL established by this workflow. |
+| Production deployment/smoke/security | BLOCKED | `main` remains at the initial-project commit `0cca248`. GitHub's only Production deployment record was blocked on 29 September; no successful production release of the current app is verified. |
 | Monitoring | NOT CONFIGURED | Provider and alert destination still required. |
 | Backups, restore rehearsal, abuse controls, real content | BLOCKED | Operational readiness must be verified before broad launch; no schedule or protection claimed. |
 
