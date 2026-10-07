@@ -19,6 +19,7 @@ production has not been deployed.
 | Staging API authorization/isolation | PASS (prior live tests) | Synthetic admin/non-admin and token isolation tests passed; see [STAGING_ACCEPTANCE.md](STAGING_ACCEPTANCE.md). Three quotation SECURITY DEFINER functions retain tested admin guards. |
 | Fresh post-merge hosted browser smoke | BLOCKED | The merge-commit preview is reported successful, but both the owner and agent cannot load its normal hostname. DNS resolves to Vercel edge IPs that time out from this network. A diagnostic request routed to Vercel's alternate edge returned its expected protected-preview SSO redirect, proving the deployment exists but not that the app renders. Do not substitute deployment status for a browser test. |
 | Vercel configuration inspection | BLOCKED | The connected Vercel account lists no accessible teams; project/team environment settings cannot be verified. Restore `giftheaven` team access without disabling preview protection. |
+| Alternative staging host | PREPARED, NOT DEPLOYED | Root `netlify.toml` builds `frontend/` and rewrites SPA routes. A Netlify account/repository connection, staging-only `VITE_` values, Auth redirects, and exact Edge Function CORS origin are still needed. |
 | Leaked-password protection | BLOCKED | Staging Security Advisor still reports it disabled. The Free-plan limitation and production risk require review and a documented release decision. |
 | Email | NOT CONFIGURED | Requires provider/verified sender; keep configuration-required UI and truthful errors. |
 | Payments and receipts | NOT APPLICABLE | Not implemented and excluded from release claims. |
@@ -70,6 +71,7 @@ and [README.md](README.md#deployment-and-remaining-work) for rollback limitation
 
 ## Frontend and environment
 
+- [ ] If Vercel access cannot be restored, connect the repository to a separate Netlify staging project using `netlify.toml`. Verify the branch, build output, browser-safe staging variables, HTTPS URL, direct-route refreshes, and staging Supabase target before using it for acceptance. Do not point it at production Supabase.
 - [ ] Deploy `frontend/` to Vercel. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` (HTTPS origin). Do not set service-role or provider secrets with `VITE_`.
 - [ ] Confirm deployment commit authors use an email verified on the linked GitHub account (the GitHub private `users.noreply.github.com` address is suitable); Vercel may block previews it cannot attribute.
 - [ ] Verify direct refresh of `/admin`, `/track/:token`, and `/quote/:token` works through `frontend/vercel.json` rewrite.
