@@ -87,6 +87,7 @@ async function setup(page: Page) {
     inspiration_images: [],
     services: [],
     gallery_images: [],
+    portfolio_photo_overrides: [],
     reviews: [],
     business_settings: [
       {
@@ -185,6 +186,24 @@ async function setup(page: Page) {
   await expect(page).toHaveURL(/\/admin$/);
   return db;
 }
+test('admin edits a bundled portfolio photo category and caption for the public gallery', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const db = await setup(page);
+  await page.goto('/admin/gallery');
+  const photo = page.locator('.admin-gallery-card').filter({ hasText: 'A birthday beneath the canopy' });
+  await photo.getByRole('button', { name: 'Edit category and caption' }).click();
+  const form = page.locator('#portfolio-form');
+  await form.getByLabel('Caption').fill('Garden picnic celebration');
+  await form.getByLabel('Category').fill('Backdrops');
+  await form.getByRole('button', { name: 'Save portfolio photo' }).click();
+  await expect(page.getByText('Portfolio photo updated.')).toBeVisible();
+  expect(db.portfolio_photo_overrides).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  await page.goto('/gallery');
+  await page.getByRole('button', { name: 'Backdrops' }).click();
+  await expect(page.getByRole('heading', { name: 'Garden picnic celebration' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
 for (const width of [360, 430, 768, 1024, 1440])
   test(`operations layouts at ${width}px`, async ({ page }) => {
     test.setTimeout(60000);

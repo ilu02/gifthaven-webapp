@@ -7,13 +7,16 @@ import CallToAction from '../../components/CallToAction';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { galleryImageUrl, getGalleryImages } from '../../services/galleryService';
 import type { GalleryImage } from '../../types/database';
+import { applyPortfolioOverrides, getPortfolioOverrides } from '../../services/portfolioOverrideService';
+import type { PortfolioOverride } from '../../services/portfolioOverrideService';
 
-const preferredCategories = ['Birthdays', 'Baby Showers', 'Picnics', 'Dinners', 'Milestones', 'Weddings & Engagements', 'Gift Packaging'];
+const preferredCategories = ['Birthdays', 'Baby Showers', 'Picnics', 'Backdrops', 'Dinners', 'Milestones', 'Weddings & Engagements', 'Gift Packaging'];
 
 export default function Gallery() {
   const { settings } = useBusinessSettings();
   const instagram = settings.instagram_url || site.instagram;
   const [managed, setManaged] = useState<GalleryImage[]>([]);
+  const [overrides, setOverrides] = useState<PortfolioOverride[]>([]);
   const [category, setCategory] = useState('All');
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState(false);
@@ -21,18 +24,23 @@ export default function Gallery() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let active = true;
-    getGalleryImages().then(data => { if (active) setManaged(data); })
-      .catch(() => { if (active) setError(true); })
+    Promise.allSettled([getGalleryImages(), getPortfolioOverrides()]).then(([images, edits]) => {
+      if (!active) return;
+      if (images.status === 'fulfilled') setManaged(images.value);
+      if (edits.status === 'fulfilled') setOverrides(edits.value);
+      if (images.status === 'rejected' || edits.status === 'rejected') setError(true);
+    })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
+  const editedPortfolio = useMemo(() => applyPortfolioOverrides(portfolio, overrides), [overrides]);
   const categories = useMemo(() => {
-    const available = new Set([...portfolio.map(item => item.category), ...managed.map(item => item.category).filter((value): value is string => Boolean(value))]);
+    const available = new Set([...editedPortfolio.map(item => item.category), ...managed.map(item => item.category).filter((value): value is string => Boolean(value))]);
     return ['All', ...preferredCategories.filter(value => available.delete(value)), ...Array.from(available).sort()];
-  }, [managed]);
+  }, [managed, editedPortfolio]);
   const visibleManaged = category === 'All' ? managed : managed.filter(item => item.category === category);
-  const visiblePortfolio = category === 'All' ? portfolio : portfolio.filter(item => item.category === category);
+  const visiblePortfolio = category === 'All' ? editedPortfolio : editedPortfolio.filter(item => item.category === category);
   const visibleCount = visibleManaged.length + visiblePortfolio.length;
 
   return <>
