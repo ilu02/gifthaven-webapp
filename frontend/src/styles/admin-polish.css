@@ -73,3 +73,4 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-sidebar, .admin-nav-link, .admin-button { transition: none; }
 }
+.admin-category-field { display: grid; gap: 12px; }

@@ -194,7 +194,7 @@ test('admin edits a bundled portfolio photo category and caption for the public 
   await photo.getByRole('button', { name: 'Edit category and caption' }).click();
   const form = page.locator('#portfolio-form');
   await form.getByLabel('Caption').fill('Garden picnic celebration');
-  await form.getByLabel('Category').fill('Backdrops');
+  await form.getByLabel('Category').selectOption('Backdrops');
   await form.getByRole('button', { name: 'Save portfolio photo' }).click();
   await expect(page.getByText('Portfolio photo updated.')).toBeVisible();
   expect(db.portfolio_photo_overrides).toHaveLength(1);
@@ -203,6 +203,20 @@ test('admin edits a bundled portfolio photo category and caption for the public 
   await page.getByRole('button', { name: 'Backdrops' }).click();
   await expect(page.getByRole('heading', { name: 'Garden picnic celebration' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+test('admin can add a new portfolio category from the category dropdown', async ({ page }) => {
+  const db = await setup(page);
+  await page.goto('/admin/gallery');
+  const photo = page.locator('.admin-gallery-card').filter({ hasText: 'A birthday beneath the canopy' });
+  await photo.getByRole('button', { name: 'Edit category and caption' }).click();
+  const form = page.locator('#portfolio-form');
+  await form.getByLabel('Category').selectOption({ label: 'Add new category…' });
+  await form.getByRole('textbox', { name: 'New category', exact: true }).fill('Garden Celebrations');
+  await form.getByRole('button', { name: 'Save portfolio photo' }).click();
+  expect(db.portfolio_photo_overrides[0].category).toBe('Garden Celebrations');
+  await page.goto('/gallery');
+  await page.getByRole('button', { name: 'Garden Celebrations' }).click();
+  await expect(page.getByRole('heading', { name: 'A birthday beneath the canopy' })).toBeVisible();
 });
 for (const width of [360, 430, 768, 1024, 1440])
   test(`operations layouts at ${width}px`, async ({ page }) => {
