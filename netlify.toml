@@ -1,0 +1,15 @@
+# Optional staging host when the existing Vercel team is inaccessible.
+# The repository root contains the Supabase setup; only frontend/ is built.
+[build]
+base = "frontend"
+command = "npm run build"
+publish = "dist"
+
+[build.environment]
+NODE_VERSION = "24"
+
+# React Router uses browser history for public, customer and admin routes.
+[[redirects]]
+from = "/*"
+to = "/index.html"
+status = 200
