@@ -218,6 +218,20 @@ test('admin can add a new portfolio category from the category dropdown', async 
   await page.getByRole('button', { name: 'Garden Celebrations' }).click();
   await expect(page.getByRole('heading', { name: 'A birthday beneath the canopy' })).toBeVisible();
 });
+test('recent enquiry rows open on cell click and remain keyboard accessible', async ({ page }) => {
+  await setup(page);
+  await page.goto('/admin');
+  const row = page.locator('.admin-recent-enquiry-row').first();
+  await expect(row).toContainText('Synthetic Customer');
+  const eventCell = row.locator('td').nth(1);
+  await eventCell.click();
+  await expect(page).toHaveURL(new RegExp(`/admin/enquiries/${id}$`));
+  await page.goto('/admin');
+  const customerLink = page.getByRole('link', { name: 'View enquiry from Synthetic Customer' });
+  await customerLink.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/admin/enquiries/${id}$`));
+});
 for (const width of [360, 430, 768, 1024, 1440])
   test(`operations layouts at ${width}px`, async ({ page }) => {
     test.setTimeout(60000);
