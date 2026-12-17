@@ -28,6 +28,8 @@ pnpm-debug.log*
 
 # Operating system and local IDE settings
 .DS_Store
+# Finder custom folder icons (the filename ends in a carriage return).
+Icon?
 Thumbs.db
 .idea/
 .vscode/
